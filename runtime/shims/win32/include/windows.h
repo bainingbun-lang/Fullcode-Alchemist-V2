@@ -1,0 +1,685 @@
+#ifndef FCA_SHIMS_WIN32_WINDOWS_H
+#define FCA_SHIMS_WIN32_WINDOWS_H
+
+#include <stdint.h>
+#include <stddef.h>
+#include <wchar.h>
+#include <stdlib.h>
+#include <stdio.h>
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
+#define WINAPI
+#define CALLBACK
+
+using BOOL = int32_t;
+using BYTE = uint8_t;
+using WORD = uint16_t;
+using DWORD = uint32_t;
+using UINT = uint32_t;
+using INT = int32_t;
+using LONG = int32_t;
+using ULONG = uint32_t;
+using WCHAR = char16_t;
+using LPCWSTR = const WCHAR *;
+using LPWSTR = WCHAR *;
+using LPCSTR = const char *;
+using LPSTR = char *;
+using LPVOID = void *;
+using LPCVOID = const void *;
+using HANDLE = void *;
+using HWND = struct HWND__ *;
+using HDC = struct HDC__ *;
+using HINSTANCE = struct HINSTANCE__ *;
+using HMODULE = HINSTANCE;
+using HBITMAP = struct HBITMAP__ *;
+using HBRUSH = struct HBRUSH__ *;
+using HFONT = struct HFONT__ *;
+using HGDIOBJ = HANDLE;
+using HGLOBAL = HANDLE;
+using HICON = struct HICON__ *;
+using HCURSOR = HICON;
+using HMENU = struct HMENU__ *;
+using HMONITOR = struct HMONITOR__ *;
+using HRESULT = LONG;
+using ATOM = WORD;
+using COLORREF = DWORD;
+using INT_PTR = intptr_t;
+using UINT_PTR = uintptr_t;
+using ULONG_PTR = uintptr_t;
+using DWORD_PTR = ULONG_PTR;
+using SIZE_T = size_t;
+using WPARAM = UINT_PTR;
+using LPARAM = INT_PTR;
+using LRESULT = INT_PTR;
+
+using MMRESULT = UINT;
+using MCIERROR = DWORD;
+using HWAVEOUT = struct HWAVEOUT__ *;
+using LPHWAVEOUT = HWAVEOUT *;
+
+extern "C" {
+using FARPROC = INT_PTR (*)();
+using WNDPROC = LRESULT (*)(HWND, UINT, WPARAM, LPARAM);
+using LPTHREAD_START_ROUTINE = DWORD (*)(LPVOID);
+}
+
+union LARGE_INTEGER {
+    struct {
+        DWORD LowPart;
+        LONG HighPart;
+    } u;
+    int64_t QuadPart;
+};
+
+struct CRITICAL_SECTION {
+    alignas(8) unsigned char storage[40];
+};
+
+struct SECURITY_ATTRIBUTES {
+    DWORD nLength;
+    LPVOID lpSecurityDescriptor;
+    BOOL bInheritHandle;
+};
+
+struct POINT {
+    LONG x;
+    LONG y;
+};
+
+struct SIZE {
+    LONG cx;
+    LONG cy;
+};
+
+struct RECT {
+    LONG left;
+    LONG top;
+    LONG right;
+    LONG bottom;
+};
+
+struct MSG {
+    HWND hwnd;
+    UINT message;
+    WPARAM wParam;
+    LPARAM lParam;
+    DWORD time;
+    POINT pt;
+    DWORD lPrivate;
+};
+
+struct WNDCLASSW {
+    UINT style;
+    WNDPROC lpfnWndProc;
+    INT cbClsExtra;
+    INT cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCWSTR lpszMenuName;
+    LPCWSTR lpszClassName;
+};
+
+struct WNDCLASSEXW {
+    UINT cbSize;
+    UINT style;
+    WNDPROC lpfnWndProc;
+    INT cbClsExtra;
+    INT cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCWSTR lpszMenuName;
+    LPCWSTR lpszClassName;
+    HICON hIconSm;
+};
+
+struct PAINTSTRUCT {
+    HDC hdc;
+    BOOL fErase;
+    RECT rcPaint;
+    BOOL fRestore;
+    BOOL fIncUpdate;
+    BYTE rgbReserved[32];
+};
+
+struct RGBQUAD {
+    BYTE rgbBlue;
+    BYTE rgbGreen;
+    BYTE rgbRed;
+    BYTE rgbReserved;
+};
+
+struct BITMAPINFOHEADER {
+    DWORD biSize;
+    LONG biWidth;
+    LONG biHeight;
+    WORD biPlanes;
+    WORD biBitCount;
+    DWORD biCompression;
+    DWORD biSizeImage;
+    LONG biXPelsPerMeter;
+    LONG biYPelsPerMeter;
+    DWORD biClrUsed;
+    DWORD biClrImportant;
+};
+
+struct BITMAPINFO {
+    BITMAPINFOHEADER bmiHeader;
+    RGBQUAD bmiColors[1];
+};
+
+struct BITMAP {
+    LONG bmType;
+    LONG bmWidth;
+    LONG bmHeight;
+    LONG bmWidthBytes;
+    WORD bmPlanes;
+    WORD bmBitsPixel;
+    LPVOID bmBits;
+};
+
+#pragma pack(push, 2)
+struct WAVEFORMATEX {
+    WORD wFormatTag;
+    WORD nChannels;
+    DWORD nSamplesPerSec;
+    DWORD nAvgBytesPerSec;
+    WORD nBlockAlign;
+    WORD wBitsPerSample;
+    WORD cbSize;
+};
+#pragma pack(pop)
+
+struct WAVEHDR {
+    LPSTR lpData;
+    DWORD dwBufferLength;
+    DWORD dwBytesRecorded;
+    DWORD_PTR dwUser;
+    DWORD dwFlags;
+    DWORD dwLoops;
+    WAVEHDR *lpNext;
+    DWORD_PTR reserved;
+};
+
+#define LF_FACESIZE 32
+
+struct LOGFONTW {
+    LONG lfHeight;
+    LONG lfWidth;
+    LONG lfEscapement;
+    LONG lfOrientation;
+    LONG lfWeight;
+    BYTE lfItalic;
+    BYTE lfUnderline;
+    BYTE lfStrikeOut;
+    BYTE lfCharSet;
+    BYTE lfOutPrecision;
+    BYTE lfClipPrecision;
+    BYTE lfQuality;
+    BYTE lfPitchAndFamily;
+    WCHAR lfFaceName[LF_FACESIZE];
+};
+
+struct TEXTMETRICW {
+    LONG tmHeight;
+    LONG tmAscent;
+    LONG tmDescent;
+    LONG tmInternalLeading;
+    LONG tmExternalLeading;
+    LONG tmAveCharWidth;
+    LONG tmMaxCharWidth;
+    LONG tmWeight;
+    LONG tmOverhang;
+    LONG tmDigitizedAspectX;
+    LONG tmDigitizedAspectY;
+    WCHAR tmFirstChar;
+    WCHAR tmLastChar;
+    WCHAR tmDefaultChar;
+    WCHAR tmBreakChar;
+    BYTE tmItalic;
+    BYTE tmUnderlined;
+    BYTE tmStruckOut;
+    BYTE tmPitchAndFamily;
+    BYTE tmCharSet;
+};
+
+struct GUID {
+    DWORD Data1;
+    WORD Data2;
+    WORD Data3;
+    BYTE Data4[8];
+};
+
+using LPBOOL = BOOL *;
+using LPDWORD = DWORD *;
+using LPPOINT = POINT *;
+using LPSIZE = SIZE *;
+using LPRECT = RECT *;
+using LPCRECT = const RECT *;
+using LPMSG = MSG *;
+using LPWNDCLASSW = WNDCLASSW *;
+using LPWNDCLASSEXW = WNDCLASSEXW *;
+using LPPAINTSTRUCT = PAINTSTRUCT *;
+using LPBITMAPINFOHEADER = BITMAPINFOHEADER *;
+using LPBITMAPINFO = BITMAPINFO *;
+using LPBITMAP = BITMAP *;
+using LPWAVEFORMATEX = WAVEFORMATEX *;
+using LPCWAVEFORMATEX = const WAVEFORMATEX *;
+using LPWAVEHDR = WAVEHDR *;
+using LPLOGFONTW = LOGFONTW *;
+using LPTEXTMETRICW = TEXTMETRICW *;
+using LPLARGE_INTEGER = LARGE_INTEGER *;
+using LPCRITICAL_SECTION = CRITICAL_SECTION *;
+using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
+
+#define FALSE 0
+#define TRUE 1
+#undef NULL
+#define NULL nullptr
+
+#define CW_USEDEFAULT (static_cast<INT>(0x80000000u))
+
+#define WS_OVERLAPPED 0x00000000u
+#define WS_POPUP 0x80000000u
+#define WS_CHILD 0x40000000u
+#define WS_MINIMIZE 0x20000000u
+#define WS_VISIBLE 0x10000000u
+#define WS_DISABLED 0x08000000u
+#define WS_CLIPSIBLINGS 0x04000000u
+#define WS_CLIPCHILDREN 0x02000000u
+#define WS_MAXIMIZE 0x01000000u
+#define WS_CAPTION 0x00C00000u
+#define WS_BORDER 0x00800000u
+#define WS_DLGFRAME 0x00400000u
+#define WS_VSCROLL 0x00200000u
+#define WS_HSCROLL 0x00100000u
+#define WS_SYSMENU 0x00080000u
+#define WS_THICKFRAME 0x00040000u
+#define WS_GROUP 0x00020000u
+#define WS_TABSTOP 0x00010000u
+#define WS_MINIMIZEBOX 0x00020000u
+#define WS_MAXIMIZEBOX 0x00010000u
+#define WS_TILED WS_OVERLAPPED
+#define WS_ICONIC WS_MINIMIZE
+#define WS_SIZEBOX WS_THICKFRAME
+#define WS_CHILDWINDOW WS_CHILD
+#define WS_OVERLAPPEDWINDOW (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
+#define WS_TILEDWINDOW WS_OVERLAPPEDWINDOW
+#define WS_POPUPWINDOW (WS_POPUP | WS_BORDER | WS_SYSMENU)
+
+#define WS_EX_DLGMODALFRAME 0x00000001u
+#define WS_EX_NOPARENTNOTIFY 0x00000004u
+#define WS_EX_TOPMOST 0x00000008u
+#define WS_EX_ACCEPTFILES 0x00000010u
+#define WS_EX_TRANSPARENT 0x00000020u
+#define WS_EX_MDICHILD 0x00000040u
+#define WS_EX_TOOLWINDOW 0x00000080u
+#define WS_EX_WINDOWEDGE 0x00000100u
+#define WS_EX_CLIENTEDGE 0x00000200u
+#define WS_EX_CONTEXTHELP 0x00000400u
+#define WS_EX_RIGHT 0x00001000u
+#define WS_EX_LEFT 0x00000000u
+#define WS_EX_RTLREADING 0x00002000u
+#define WS_EX_LTRREADING 0x00000000u
+#define WS_EX_LEFTSCROLLBAR 0x00004000u
+#define WS_EX_RIGHTSCROLLBAR 0x00000000u
+#define WS_EX_CONTROLPARENT 0x00010000u
+#define WS_EX_STATICEDGE 0x00020000u
+#define WS_EX_APPWINDOW 0x00040000u
+#define WS_EX_OVERLAPPEDWINDOW (WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE)
+#define WS_EX_PALETTEWINDOW (WS_EX_WINDOWEDGE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST)
+#define WS_EX_LAYERED 0x00080000u
+#define WS_EX_NOINHERITLAYOUT 0x00100000u
+#define WS_EX_NOREDIRECTIONBITMAP 0x00200000u
+#define WS_EX_LAYOUTRTL 0x00400000u
+#define WS_EX_COMPOSITED 0x02000000u
+#define WS_EX_NOACTIVATE 0x08000000u
+
+#define CS_VREDRAW 0x0001
+#define CS_HREDRAW 0x0002
+#define CS_DBLCLKS 0x0008
+#define CS_OWNDC 0x0020
+#define CS_CLASSDC 0x0040
+#define CS_PARENTDC 0x0080
+#define CS_NOCLOSE 0x0200
+#define CS_SAVEBITS 0x0800
+#define CS_BYTEALIGNCLIENT 0x1000
+#define CS_BYTEALIGNWINDOW 0x2000
+#define CS_GLOBALCLASS 0x4000
+#define CS_IME 0x00010000
+#define CS_DROPSHADOW 0x00020000
+
+#define SW_HIDE 0
+#define SW_SHOWNORMAL 1
+#define SW_NORMAL SW_SHOWNORMAL
+#define SW_SHOWMINIMIZED 2
+#define SW_SHOWMAXIMIZED 3
+#define SW_MAXIMIZE SW_SHOWMAXIMIZED
+#define SW_SHOWNOACTIVATE 4
+#define SW_SHOW 5
+#define SW_MINIMIZE 6
+#define SW_SHOWMINNOACTIVE 7
+#define SW_SHOWNA 8
+#define SW_RESTORE 9
+#define SW_SHOWDEFAULT 10
+#define SW_FORCEMINIMIZE 11
+#define SW_MAX SW_FORCEMINIMIZE
+
+#define SM_CXSCREEN 0
+#define SM_CYSCREEN 1
+#define SM_CYCAPTION 4
+#define SM_CXFRAME 32
+#define SM_CYFRAME 33
+
+#define WM_CREATE 0x0001
+#define WM_DESTROY 0x0002
+#define WM_SIZE 0x0005
+#define WM_ACTIVATE 0x0006
+#define WM_SETFOCUS 0x0007
+#define WM_KILLFOCUS 0x0008
+#define WM_PAINT 0x000F
+#define WM_CLOSE 0x0010
+#define WM_QUIT 0x0012
+#define WM_ERASEBKGND 0x0014
+#define WM_SETCURSOR 0x0020
+#define WM_GETMINMAXINFO 0x0024
+#define WM_KEYDOWN 0x0100
+#define WM_KEYUP 0x0101
+#define WM_CHAR 0x0102
+#define WM_SYSCOMMAND 0x0112
+#define WM_TIMER 0x0113
+#define WM_MOUSEMOVE 0x0200
+#define WM_LBUTTONDOWN 0x0201
+#define WM_LBUTTONUP 0x0202
+#define WM_RBUTTONDOWN 0x0204
+#define WM_RBUTTONUP 0x0205
+#define WM_MBUTTONDOWN 0x0207
+#define WM_MBUTTONUP 0x0208
+#define WM_MOUSEWHEEL 0x020A
+#define WM_DROPFILES 0x0233
+#define WM_USER 0x0400
+
+#define PM_NOREMOVE 0x0000
+#define PM_REMOVE 0x0001
+
+#define VK_LBUTTON 0x01
+#define VK_RBUTTON 0x02
+#define VK_MBUTTON 0x04
+#define VK_BACK 0x08
+#define VK_TAB 0x09
+#define VK_RETURN 0x0D
+#define VK_SHIFT 0x10
+#define VK_CONTROL 0x11
+#define VK_MENU 0x12
+#define VK_ESCAPE 0x1B
+#define VK_SPACE 0x20
+#define VK_PRIOR 0x21
+#define VK_NEXT 0x22
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LEFT 0x25
+#define VK_UP 0x26
+#define VK_RIGHT 0x27
+#define VK_DOWN 0x28
+#define VK_INSERT 0x2D
+#define VK_DELETE 0x2E
+#define VK_0 0x30
+#define VK_1 0x31
+#define VK_2 0x32
+#define VK_3 0x33
+#define VK_4 0x34
+#define VK_5 0x35
+#define VK_6 0x36
+#define VK_7 0x37
+#define VK_8 0x38
+#define VK_9 0x39
+#define VK_A 0x41
+#define VK_B 0x42
+#define VK_C 0x43
+#define VK_D 0x44
+#define VK_E 0x45
+#define VK_F 0x46
+#define VK_G 0x47
+#define VK_H 0x48
+#define VK_I 0x49
+#define VK_J 0x4A
+#define VK_K 0x4B
+#define VK_L 0x4C
+#define VK_M 0x4D
+#define VK_N 0x4E
+#define VK_O 0x4F
+#define VK_P 0x50
+#define VK_Q 0x51
+#define VK_R 0x52
+#define VK_S 0x53
+#define VK_T 0x54
+#define VK_U 0x55
+#define VK_V 0x56
+#define VK_W 0x57
+#define VK_X 0x58
+#define VK_Y 0x59
+#define VK_Z 0x5A
+#define VK_NUMPAD0 0x60
+#define VK_NUMPAD1 0x61
+#define VK_NUMPAD2 0x62
+#define VK_NUMPAD3 0x63
+#define VK_NUMPAD4 0x64
+#define VK_NUMPAD5 0x65
+#define VK_NUMPAD6 0x66
+#define VK_NUMPAD7 0x67
+#define VK_NUMPAD8 0x68
+#define VK_NUMPAD9 0x69
+#define VK_F1 0x70
+#define VK_F2 0x71
+#define VK_F3 0x72
+#define VK_F4 0x73
+#define VK_F5 0x74
+#define VK_F6 0x75
+#define VK_F7 0x76
+#define VK_F8 0x77
+#define VK_F9 0x78
+#define VK_F10 0x79
+#define VK_F11 0x7A
+#define VK_F12 0x7B
+
+#define MB_OK 0x00000000u
+#define MB_YESNO 0x00000004u
+#define MB_ICONERROR 0x00000010u
+#define MB_ICONQUESTION 0x00000020u
+#define MB_ICONWARNING 0x00000030u
+#define MB_ICONINFORMATION 0x00000040u
+#define IDOK 1
+#define IDCANCEL 2
+#define IDYES 6
+#define IDNO 7
+
+#define BI_RGB 0
+#define DIB_RGB_COLORS 0
+#define COLORONCOLOR 3
+#define HALFTONE 4
+#define SRCCOPY 0x00CC0020u
+#define TRANSPARENT 1
+#define OPAQUE 2
+#define FW_NORMAL 400
+#define FW_BOLD 700
+#define DEFAULT_CHARSET 1
+#define OUT_DEFAULT_PRECIS 0
+#define CLIP_DEFAULT_PRECIS 0
+#define ANTIALIASED_QUALITY 4
+#define DEFAULT_PITCH 0
+
+#define GMEM_MOVEABLE 0x0002u
+#define CP_ACP 0
+#define CP_UTF8 65001
+
+#define WAVE_FORMAT_PCM 1
+#define WAVE_MAPPER (static_cast<UINT>(-1))
+#define CALLBACK_FUNCTION 0x00030000u
+#define CALLBACK_NULL 0x00000000u
+#define WHDR_DONE 0x00000001u
+#define WHDR_PREPARED 0x00000002u
+#define MMSYSERR_NOERROR 0
+#define MM_WOM_DONE 0x03BD
+
+#define INFINITE 0xFFFFFFFFu
+#define WAIT_OBJECT_0 0x00000000u
+#define WAIT_TIMEOUT 0x00000102u
+
+#define RGB(red, green, blue) \
+    (static_cast<COLORREF>(static_cast<BYTE>(red)) | \
+     (static_cast<COLORREF>(static_cast<BYTE>(green)) << 8) | \
+     (static_cast<COLORREF>(static_cast<BYTE>(blue)) << 16))
+#define GetRValue(rgb) (static_cast<BYTE>(rgb))
+#define GetGValue(rgb) (static_cast<BYTE>(static_cast<COLORREF>(rgb) >> 8))
+#define GetBValue(rgb) (static_cast<BYTE>(static_cast<COLORREF>(rgb) >> 16))
+#define LOWORD(value) (static_cast<WORD>((DWORD_PTR)(value)))
+#define HIWORD(value) (static_cast<WORD>((DWORD_PTR)(value) >> 16))
+#define MAKELONG(low, high) \
+    (static_cast<LONG>(static_cast<DWORD>(static_cast<WORD>(low)) | \
+                       (static_cast<DWORD>(static_cast<WORD>(high)) << 16)))
+#define MAKEWORD(low, high) \
+    (static_cast<WORD>(static_cast<BYTE>(low) | (static_cast<WORD>(static_cast<BYTE>(high)) << 8)))
+#define MAKEINTRESOURCEW(id) (reinterpret_cast<LPWSTR>(static_cast<ULONG_PTR>(static_cast<WORD>(id))))
+#define MAKEINTRESOURCE(id) MAKEINTRESOURCEW(id)
+#define IDC_ARROW MAKEINTRESOURCE(32512)
+#define IDI_APPLICATION MAKEINTRESOURCE(32512)
+#define GET_X_LPARAM(value) (static_cast<INT>(static_cast<int16_t>(LOWORD(value))))
+#define GET_Y_LPARAM(value) (static_cast<INT>(static_cast<int16_t>(HIWORD(value))))
+#define FCA_WIN32_WIDE_LITERAL(value) L##value
+#define TEXT(value) FCA_WIN32_WIDE_LITERAL(value)
+#define _T(value) TEXT(value)
+#define UNREFERENCED_PARAMETER(parameter) (static_cast<void>(parameter))
+
+extern "C" {
+ATOM RegisterClassW(const WNDCLASSW *wndClass);
+ATOM RegisterClassExW(const WNDCLASSEXW *wndClass);
+BOOL UnregisterClassW(LPCWSTR className, HINSTANCE instance);
+HWND CreateWindowExW(DWORD exStyle, LPCWSTR className, LPCWSTR windowName,
+                     DWORD style, INT x, INT y, INT width, INT height,
+                     HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
+LRESULT DefWindowProcW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+BOOL ShowWindow(HWND window, INT commandShow);
+BOOL UpdateWindow(HWND window);
+BOOL DestroyWindow(HWND window);
+void PostQuitMessage(INT exitCode);
+BOOL PeekMessageW(LPMSG message, HWND window, UINT minFilter, UINT maxFilter, UINT remove);
+BOOL GetMessageW(LPMSG message, HWND window, UINT minFilter, UINT maxFilter);
+BOOL TranslateMessage(const MSG *message);
+LRESULT DispatchMessageW(const MSG *message);
+BOOL PostMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+LRESULT SendMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+BOOL SetWindowTextW(HWND window, LPCWSTR text);
+BOOL GetClientRect(HWND window, LPRECT rect);
+BOOL GetWindowRect(HWND window, LPRECT rect);
+BOOL AdjustWindowRect(LPRECT rect, DWORD style, BOOL hasMenu);
+BOOL AdjustWindowRectEx(LPRECT rect, DWORD style, BOOL hasMenu, DWORD exStyle);
+BOOL SetWindowPos(HWND window, HWND insertAfter, INT x, INT y, INT width, INT height, UINT flags);
+BOOL MoveWindow(HWND window, INT x, INT y, INT width, INT height, BOOL repaint);
+INT GetSystemMetrics(INT index);
+HCURSOR SetCursor(HCURSOR cursor);
+HCURSOR LoadCursorW(HINSTANCE instance, LPCWSTR cursorName);
+HICON LoadIconW(HINSTANCE instance, LPCWSTR iconName);
+INT ShowCursor(BOOL show);
+BOOL GetCursorPos(LPPOINT point);
+BOOL SetCursorPos(INT x, INT y);
+BOOL ScreenToClient(HWND window, LPPOINT point);
+BOOL ClientToScreen(HWND window, LPPOINT point);
+HWND SetCapture(HWND window);
+BOOL ReleaseCapture();
+int16_t GetAsyncKeyState(INT key);
+int16_t GetKeyState(INT key);
+INT MessageBoxW(HWND window, LPCWSTR text, LPCWSTR caption, UINT type);
+HDC GetDC(HWND window);
+INT ReleaseDC(HWND window, HDC dc);
+BOOL InvalidateRect(HWND window, LPCRECT rect, BOOL erase);
+HDC BeginPaint(HWND window, LPPAINTSTRUCT paint);
+BOOL EndPaint(HWND window, const PAINTSTRUCT *paint);
+INT_PTR SetWindowLongPtrW(HWND window, INT index, INT_PTR value);
+INT_PTR GetWindowLongPtrW(HWND window, INT index);
+BOOL IsIconic(HWND window);
+BOOL IsZoomed(HWND window);
+BOOL IsWindow(HWND window);
+HWND GetForegroundWindow();
+BOOL SetForegroundWindow(HWND window);
+HWND SetFocus(HWND window);
+HWND GetFocus();
+
+HMODULE GetModuleHandleW(LPCWSTR moduleName);
+HMODULE GetModuleHandleA(LPCSTR moduleName);
+HMODULE LoadLibraryA(LPCSTR fileName);
+HMODULE LoadLibraryW(LPCWSTR fileName);
+FARPROC GetProcAddress(HMODULE module, LPCSTR procName);
+BOOL FreeLibrary(HMODULE module);
+void Sleep(DWORD milliseconds);
+DWORD GetTickCount();
+uint64_t GetTickCount64();
+BOOL QueryPerformanceCounter(LARGE_INTEGER *count);
+BOOL QueryPerformanceFrequency(LARGE_INTEGER *frequency);
+void InitializeCriticalSection(LPCRITICAL_SECTION section);
+void EnterCriticalSection(LPCRITICAL_SECTION section);
+void LeaveCriticalSection(LPCRITICAL_SECTION section);
+void DeleteCriticalSection(LPCRITICAL_SECTION section);
+HGLOBAL GlobalAlloc(UINT flags, SIZE_T bytes);
+LPVOID GlobalLock(HGLOBAL memory);
+BOOL GlobalUnlock(HGLOBAL memory);
+HGLOBAL GlobalFree(HGLOBAL memory);
+INT MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR input, INT inputLength,
+                        LPWSTR output, INT outputLength);
+INT WideCharToMultiByte(UINT codePage, DWORD flags, LPCWSTR input, INT inputLength,
+                        LPSTR output, INT outputLength, LPCSTR defaultChar, LPBOOL usedDefaultChar);
+DWORD GetLastError();
+void SetLastError(DWORD error);
+HANDLE CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stackSize,
+                    LPTHREAD_START_ROUTINE startAddress, LPVOID argument, DWORD flags, LPDWORD threadId);
+DWORD WaitForSingleObject(HANDLE handle, DWORD milliseconds);
+BOOL CloseHandle(HANDLE handle);
+BOOL DeleteFileW(LPCWSTR fileName);
+DWORD GetCurrentThreadId();
+void OutputDebugStringA(LPCSTR text);
+
+HDC CreateCompatibleDC(HDC dc);
+HBITMAP CreateDIBSection(HDC dc, const BITMAPINFO *info, UINT usage, void **bits,
+                         HANDLE section, DWORD offset);
+HGDIOBJ SelectObject(HDC dc, HGDIOBJ object);
+BOOL DeleteObject(HGDIOBJ object);
+BOOL DeleteDC(HDC dc);
+BOOL BitBlt(HDC dest, INT destX, INT destY, INT width, INT height,
+            HDC source, INT sourceX, INT sourceY, DWORD operation);
+BOOL StretchBlt(HDC dest, INT destX, INT destY, INT destWidth, INT destHeight,
+                HDC source, INT sourceX, INT sourceY, INT sourceWidth, INT sourceHeight, DWORD operation);
+INT SetDIBitsToDevice(HDC dc, INT destX, INT destY, DWORD width, DWORD height,
+                      INT sourceX, INT sourceY, UINT startScan, UINT scanLines,
+                      LPCVOID bits, const BITMAPINFO *info, UINT usage);
+INT StretchDIBits(HDC dc, INT destX, INT destY, INT destWidth, INT destHeight,
+                  INT sourceX, INT sourceY, INT sourceWidth, INT sourceHeight,
+                  LPCVOID bits, const BITMAPINFO *info, UINT usage, DWORD operation);
+INT SetStretchBltMode(HDC dc, INT mode);
+BOOL GdiFlush();
+HGDIOBJ GetStockObject(INT objectIndex);
+HFONT CreateFontW(INT height, INT width, INT escapement, INT orientation, INT weight,
+                  DWORD italic, DWORD underline, DWORD strikeOut, DWORD charSet, DWORD outPrecision,
+                  DWORD clipPrecision, DWORD quality, DWORD pitchAndFamily, LPCWSTR face);
+BOOL TextOutW(HDC dc, INT x, INT y, LPCWSTR text, INT length);
+BOOL GetTextExtentPoint32W(HDC dc, LPCWSTR text, INT length, LPSIZE size);
+INT SetBkMode(HDC dc, INT mode);
+COLORREF SetTextColor(HDC dc, COLORREF color);
+HBRUSH CreateSolidBrush(COLORREF color);
+INT FillRect(HDC dc, LPCRECT rect, HBRUSH brush);
+COLORREF SetPixel(HDC dc, INT x, INT y, COLORREF color);
+COLORREF GetPixel(HDC dc, INT x, INT y);
+INT GetObjectW(HANDLE object, INT bufferSize, LPVOID buffer);
+
+FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode);
+}
+
+#ifdef __ANDROID__
+#include <SDL_main.h>
+#endif
+
+#endif
