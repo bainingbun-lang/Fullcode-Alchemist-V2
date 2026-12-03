@@ -167,7 +167,10 @@
       "entry_and_observable": "Por definir al compilar: elegir un demo con ventana y capturar el resultado.",
       "training_order": 4,
       "license": "MIT",
-      "windows_build": "compila (ejemplos sueltos con --source-file)"
+      "windows_build": "compila (ejemplos sueltos con --source-file)",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ejemplos 01_hello, 03_shapes, 08_breakout y 09_snake."
     },
     {
       "id": "d3d-9211",
@@ -284,7 +287,10 @@
       "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
       "training_order": 4,
       "license": "MIT",
-      "windows_build": "compila"
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ventana vacía con el título «Learn to Program Windows», que es lo único que dibuja el ejemplo."
     },
     {
       "id": "learnwin32-basewindow",
@@ -311,7 +317,10 @@
       "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
       "training_order": 5,
       "license": "MIT",
-      "windows_build": "compila"
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ventana vacía con el título «Learn to Program Windows», que es lo único que dibuja el ejemplo."
     },
     {
       "id": "learnwin32-drawcircle",
@@ -339,7 +348,9 @@
       "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
       "training_order": 6,
       "license": "MIT",
-      "windows_build": "compila"
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
     },
     {
       "id": "learnwin32-direct2dcircle",
@@ -366,7 +377,9 @@
       "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
       "training_order": 7,
       "license": "MIT",
-      "windows_build": "compila"
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
     },
     {
       "id": "learnwin32-simpledrawing",
@@ -394,7 +407,9 @@
       "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
       "training_order": 8,
       "license": "MIT",
-      "windows_build": "compila"
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
     },
     {
       "id": "learnwin32-direct2dclock",
