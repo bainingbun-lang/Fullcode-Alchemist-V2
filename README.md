@@ -71,6 +71,16 @@ python -m fca winbuild ./proyecto --output ./salida --program juego --make-var M
 
 Lee también `add_subdirectory` de CMake y los proyectos `.vcxproj`. Traduce `CharacterSet`, los `#pragma comment(lib, ...)` y las cabeceras que solo difieren en mayúsculas (`Shellapi.h`), y da `min` y `max` al código C++. No sirve para código que dependa de MSVC (ATL, C++/CLI, extensiones de su biblioteca estándar). Enlaza de forma estática, así que el `.exe` no necesita bibliotecas de MinGW. Elige el subsistema gráfico si el código define `WinMain`, y añade las bibliotecas de Windows habituales y las de DirectX que detecta en las cabeceras. `--arch arm64` genera un ejecutable de Windows ARM64. Si no se indica `--source-file`, FCA lee el Makefile o CMakeLists para encontrar el programa.
 
+### Abrir el `.exe` en Winlator
+
+```sh
+python -m fca winlator ./salida/juego.exe --stage /sdcard/Download/fca-windows --install
+```
+
+Copia el `.exe` a esa carpeta, que en el contenedor de Winlator es la unidad `D:`, y crea un acceso directo en su escritorio. Aparece en la lista de accesos directos de Winlator. Sin `--install` solo muestra el contenido del acceso directo. `--install` y `--launch` necesitan root. `--drive LETRA=RUTA` añade otras unidades y `--container` elige el contenedor.
+
+La ruta del `.exe` va con barras normales (`D:/juegos/juego.exe`): la versión de Winlator probada falla con una excepción si recibe barras invertidas.
+
 ## Comprobar en un dispositivo
 
 ```sh
