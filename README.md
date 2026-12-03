@@ -54,6 +54,8 @@ python -m fca transmute ./juego --target android-arm64 --apk --output ./salida \
 | `--include-dir`, `--lib-dir`, `--lib` | Cabeceras y bibliotecas compiladas para Android, en el orden de enlace |
 | `--define` | Añade una definición `NOMBRE` o `NOMBRE=VALOR` |
 | `--assets-dir`, `--assets-env` | Mete una carpeta de datos en la APK. Al primer arranque se copia al almacenamiento de la app y su ruta se guarda en la variable de entorno indicada |
+| `--assets-as NOMBRE` | Guarda los datos en la APK bajo esa carpeta, para respetar rutas como `../assets/x` |
+| `--assets-cwd[=SUBCARPETA]` | El juego arranca con esa carpeta (dentro de los datos) como directorio actual. Las rutas relativas de SDL se abren desde el sistema de archivos |
 | `--extra-source` | Compila un archivo C o C++ de adaptación junto al proyecto |
 | `--orientation` | Fija la orientación de la pantalla |
 | `--ignore-unmapped-keys` | No falla si el código usa teclas sin botón táctil |
