@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
+import xml.etree.ElementTree as ET
+from pathlib import Path, PureWindowsPath
 
 from fca.analysis.features import collect_features
 from fca.analysis.make_project import analyze_make_project
+from fca.analysis.vcxproj import parse_vcxproj
 
 _SOURCE_SUFFIXES = {".c": "C", ".h": None, ".cc": "C++", ".cpp": "C++",
                     ".cxx": "C++", ".hh": None, ".hpp": None, ".hxx": None}
@@ -235,6 +237,34 @@ def _cmake_directory(root: Path, base: str, text: str, variables: dict[str, str]
             _cmake_directory(root, child.as_posix(), texts[key], dict(variables), texts, state, defines, visited)
 
 
+def _msbuild_target(root: Path, project_path: Path, parsed: dict) -> dict:
+    base = project_path.parent
+
+    def resolve(value: str) -> Path | None:
+        relative = PureWindowsPath(value.replace("$(ProjectDir)", "")).as_posix()
+        if "$(" in relative or relative.startswith("/") or ".." in Path(relative).parts:
+            return None
+        return base / relative
+
+    sources = []
+    for name in parsed["sources"]:
+        path = resolve(name)
+        if path is not None and path.is_file() and path.suffix.lower() in _SOURCE_SUFFIXES and _inside_root(root, path):
+            sources.append(path.relative_to(root).as_posix())
+    include_dirs = []
+    for name in parsed["includes"]:
+        path = resolve(name)
+        if path is not None and path.is_dir() and _inside_root(root, path):
+            include_dirs.append(path.relative_to(root).as_posix())
+    return {
+        "name": parsed["name"] or project_path.stem,
+        "type": "executable" if parsed["type"] in (None, "Application") else "library",
+        "sources": sorted(set(sources)),
+        "include_dirs": sorted(set(include_dirs)),
+        "defines": parsed["defines"],
+    }
+
+
 def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict:
     root = Path(root)
     if not root.is_dir():
@@ -292,6 +322,17 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
                                            if (root / name).is_dir() and _inside_root(root, root / name)})
             targets.append(item)
         link_libraries.update(made["link_libraries"])
+
+    projects = sorted((path, text) for path, text in extras if path.suffix.lower() == ".vcxproj")
+    if cmake_file is None and makefile is None and projects:
+        build_systems.append("MSBuild")
+        for project_path, text in projects:
+            try:
+                parsed = parse_vcxproj(text)
+            except ET.ParseError:
+                continue
+            targets.append(_msbuild_target(root, project_path, parsed))
+            link_libraries.update(parsed["libs"])
 
     all_code = "\n".join(_code_only(text) for path, text in files if path.suffix.lower() in _SOURCE_SUFFIXES)
     sdl_api = sorted(set(re.findall(r"\b(SDL_[A-Za-z0-9_]+|SDLK_[A-Za-z0-9_]+)\b", all_code)))

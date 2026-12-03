@@ -107,6 +107,14 @@ def _setting_values(root: ET.Element, name: str) -> set[str]:
     return values
 
 
+def _first_text(root: ET.Element, name: str) -> str | None:
+    for element in _elements(root, name):
+        value = (element.text or "").strip()
+        if value:
+            return value
+    return None
+
+
 def _is_windows_system_library(value: str) -> bool:
     unquoted = value[1:-1] if value.startswith('"') and value.endswith('"') else value
     filename = PureWindowsPath(unquoted).name.casefold()
@@ -116,7 +124,7 @@ def _is_windows_system_library(value: str) -> bool:
 def parse_vcxproj(xml_text: str) -> dict:
     root = ET.fromstring(xml_text)
     if root.tag not in _PROJECT_TAGS:
-        return {"configurations": [], "sources": [], "includes": [], "libs": []}
+        return {"configurations": [], "sources": [], "includes": [], "libs": [], "defines": [], "type": None, "name": None}
 
     dependencies = _setting_values(root, "AdditionalDependencies")
     libraries = {value for value in dependencies if not _is_windows_system_library(value)}
@@ -125,4 +133,7 @@ def parse_vcxproj(xml_text: str) -> dict:
         "sources": sorted(_include_values(root, "ClCompile")),
         "includes": sorted(_setting_values(root, "AdditionalIncludeDirectories")),
         "libs": sorted(libraries),
+        "defines": sorted(value for value in _setting_values(root, "PreprocessorDefinitions") if "$(" not in value),
+        "type": _first_text(root, "ConfigurationType"),
+        "name": _first_text(root, "TargetName") or _first_text(root, "ProjectName") or _first_text(root, "RootNamespace"),
     }

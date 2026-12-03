@@ -44,6 +44,9 @@ class ParseVcxprojTests(unittest.TestCase):
             "sources": ["src\\main.cpp", "src\\window.cpp"],
             "includes": ["include", "src\\generated", "third_party\\include"],
             "libs": ["engine.lib", "graphics.lib"],
+            "defines": [],
+            "type": None,
+            "name": None,
         })
 
     def test_reads_unnamespaced_xml_and_ignores_empty_and_inherited_values(self):
@@ -72,6 +75,9 @@ class ParseVcxprojTests(unittest.TestCase):
             "sources": ["main.cc"],
             "includes": ["$(SDK_ROOT)/include", "native/include"],
             "libs": ["custom.lib"],
+            "defines": [],
+            "type": None,
+            "name": None,
         })
 
     def test_ignores_other_documents_and_foreign_namespaces(self):
@@ -99,11 +105,34 @@ class ParseVcxprojTests(unittest.TestCase):
   <ClCompile Include="hidden.cpp" />
 </Document>
 """
-        empty = {"configurations": [], "sources": [], "includes": [], "libs": []}
+        empty = {"configurations": [], "sources": [], "includes": [], "libs": [], "defines": [], "type": None, "name": None}
 
         self.assertEqual(parse_vcxproj(unrelated), empty)
         self.assertEqual(parse_vcxproj(foreign), empty)
         self.assertEqual(parse_vcxproj(not_a_project), empty)
+
+
+    def test_reads_defines_type_and_name(self):
+        xml_text = """
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals"><RootNamespace>Viewer</RootNamespace></PropertyGroup>
+  <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType></PropertyGroup>
+  <PropertyGroup><TargetName>viewer</TargetName></PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>WIN32;_DEBUG;$(Custom);MODE=2;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
+"""
+        result = parse_vcxproj(xml_text)
+        self.assertEqual(result["defines"], ["MODE=2", "WIN32", "_DEBUG"])
+        self.assertEqual(result["type"], "Application")
+        self.assertEqual(result["name"], "viewer")
+
+    def test_name_falls_back_to_the_root_namespace(self):
+        xml_text = '<Project><PropertyGroup><RootNamespace>Fallback</RootNamespace></PropertyGroup></Project>'
+        self.assertEqual(parse_vcxproj(xml_text)["name"], "Fallback")
 
 
 if __name__ == "__main__":
