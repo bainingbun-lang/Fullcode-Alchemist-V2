@@ -139,12 +139,16 @@ def expand_make_variables(text: str, overrides: dict[str, str] | None = None) ->
     variables: dict[str, str] = dict(fixed)
     conditionals: list[tuple[bool, bool]] = []
     active = True
+    in_rule = False
     for raw in _CONTINUATION.sub(r"\1 ", text).splitlines():
-        if raw.startswith("\t"):
-            continue
         line = _without_comment(raw).strip()
+        if raw.startswith("\t") and in_rule:
+            continue
+        if not line:
+            continue
         assignment = _ASSIGNMENT.fullmatch(line)
         if assignment:
+            in_rule = False
             name, operator, value = assignment.groups()
             if active and name not in fixed and (operator != "?=" or name not in variables):
                 expanded = _expand(value, variables)
@@ -164,4 +168,6 @@ def expand_make_variables(text: str, overrides: dict[str, str] | None = None) ->
             active = parent_active and not selected
         elif line == "endif" and conditionals:
             active, _ = conditionals.pop()
+        else:
+            in_rule = ":" in line
     return variables

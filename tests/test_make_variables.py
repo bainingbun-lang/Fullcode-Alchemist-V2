@@ -130,6 +130,19 @@ class ExpandMakeVariablesTests(unittest.TestCase):
         self.assertEqual(expand_make_variables("", overrides), {"X": "a b"})
         self.assertEqual(overrides, {"X": "  a   b "})
 
+    def test_tab_indented_assignments_inside_conditionals_are_read(self):
+        text = "MODE = on\nifeq ($(MODE),on)\n\tFLAGS = -DON\n\tFLAGS += -DMORE\nendif\n"
+        self.assertEqual(expand_make_variables(text)["FLAGS"], "-DON -DMORE")
+
+    def test_tab_lines_after_a_rule_stay_recipes(self):
+        text = "all: dep\n\tFLAGS = no\n\techo hi\nFLAGS = yes\n"
+        self.assertEqual(expand_make_variables(text)["FLAGS"], "yes")
+        self.assertEqual(expand_make_variables("all: dep\n\tFLAGS = no\n"), {})
+
+    def test_conditionals_between_recipe_lines_keep_the_rule_context(self):
+        text = "all: dep\n\techo a\nifeq (1,1)\n\tX = in-recipe\nendif\n"
+        self.assertEqual(expand_make_variables(text), {})
+
     def test_empty_text(self):
         self.assertEqual(expand_make_variables(""), {})
 

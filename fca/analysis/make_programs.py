@@ -87,7 +87,7 @@ def find_make_programs(text: str, overrides: dict[str, str] | None = None) -> li
         if raw is not None:
             if raw.startswith("\t"):
                 if header is not None:
-                    recipe.append(line)
+                    recipe.append(_expand(line.replace("$$", "\0"), variables).replace("\0", "$$"))
                 continue
             if not line or _CONDITIONAL.fullmatch(line):
                 continue

@@ -113,5 +113,28 @@ class FindMakeProgramsTests(unittest.TestCase):
         self.assertEqual(find_make_programs(""), [])
 
 
+    def test_recipes_that_name_the_output_with_a_variable_count(self):
+        result = find_make_programs(
+            "TARG := game\n"
+            "LINK := cc\n"
+            "OBJS := a.o b.o\n"
+            "$(TARG): $(OBJS)\n"
+            "\t$(LINK) -o $(TARG) $(OBJS) $(LIBS)\n"
+        )
+        self.assertEqual(result, [{"name": "game", "objects": ["a.o", "b.o"]}])
+
+    def test_overrides_choose_the_conditional_branch_of_variables(self):
+        text = (
+            "ifeq ($(MODE),big)\nOBJS = big.o\nelse\nOBJS = small.o\nendif\n"
+            "tool: $(OBJS)\n\tcc -o $@ $(OBJS)\n"
+        )
+        self.assertEqual(find_make_programs(text, {"MODE": "big"}), [{"name": "tool", "objects": ["big.o"]}])
+        self.assertEqual(find_make_programs(text), [{"name": "tool", "objects": ["small.o"]}])
+
+    def test_target_specific_variables_are_not_programs(self):
+        text = "app: main.o\n\tcc -o $@ main.o\napp: CFLAGS := -O2\n"
+        self.assertEqual(find_make_programs(text), [{"name": "app", "objects": ["main.o"]}])
+
+
 if __name__ == "__main__":
     unittest.main()
