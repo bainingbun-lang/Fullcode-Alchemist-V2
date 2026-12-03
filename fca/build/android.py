@@ -42,7 +42,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   ignore_unmapped_keys: bool = False, make_vars: dict[str, str] | None = None,
                   program: str | None = None, orientation: str | None = None,
                   extra_sources: tuple[Path, ...] = (), sources: tuple[str, ...] = (),
-                  win32_shim: Path | None = None) -> Path:
+                  win32_shim: Path | None = None, assets_as: str | None = None, assets_cwd: bool = False) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -59,11 +59,11 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     report = analyze_project(root, make_vars)
     if (not sources and report["build_systems"] not in (["CMake"], ["Make"])) or not report["languages"] or not set(report["languages"]) <= {"C", "C++"}:
         raise ValueError("Android profile supports one CMake or Make project written in C or C++")
-    supported = {"LEFT", "RIGHT", "ESCAPE"}
+    supported = set(_TOUCH_KEYS)
     keys = set(report["input"]["keys"])
     ignored_keys = sorted(keys - supported)
     if ignored_keys and not ignore_unmapped_keys:
-        raise ValueError("Android touch profile currently supports detected SDLK_LEFT, SDLK_RIGHT, and SDLK_ESCAPE")
+        raise ValueError("Android touch profile currently supports detected SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_DOWN, SDLK_SPACE, SDLK_RETURN, and SDLK_ESCAPE")
     keys &= supported
     if bool(assets_dir) != bool(assets_env):
         raise ValueError("--assets-dir and --assets-env go together")
@@ -71,6 +71,10 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         raise ValueError(f"Invalid environment variable name: {assets_env!r}")
     if assets_dir and not Path(assets_dir).is_dir():
         raise ValueError(f"Assets directory does not exist: {assets_dir}")
+    if (assets_as or assets_cwd) and not assets_dir:
+        raise ValueError("--assets-as and --assets-cwd need --assets-dir")
+    if assets_as and not re.fullmatch(r"[A-Za-z0-9_.-]+", assets_as):
+        raise ValueError(f"Invalid assets folder name: {assets_as!r}")
     for name in defines:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(=.*)?", name):
             raise ValueError(f"Invalid define: {name!r}")
@@ -142,6 +146,10 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         header.write_text(content)
     compat = generated / "fca_compat.h"
     compat.write_text(compat_header())
+    if assets_cwd:
+        cwd_source = generated / "fca_assets_cwd.c"
+        cwd_source.write_text(_assets_cwd_source(assets_env))
+        extra_sources = (*extra_sources, cwd_source)
     adapted = {}
     for relative in report["source_files"]:
         path = root / relative
@@ -193,7 +201,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     extra_java = []
     assets_root = build / "assets"
     if assets_dir:
-        shutil.copytree(assets_dir, assets_root / "fca-data")
+        shutil.copytree(assets_dir, assets_root / "fca-data" / (assets_as or "."), dirs_exist_ok=True)
         launcher_java = build / "FcaLauncherActivity.java"
         launcher_java.write_text(_launcher_source(package, assets_env))
         extra_java.append(str(launcher_java))
@@ -246,12 +254,10 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     run("apksigner", ["apksigner", "sign", "--ks", str(key), "--ks-pass", f"pass:{password}",
                        "--key-pass", f"pass:{password}", "--out", str(apk), str(aligned)])
     run("verify", ["apksigner", "verify", "--verbose", str(apk)])
-    controls = {"LEFT": "left=20dp,bottom=20dp,size=68x56dp",
-                "RIGHT": "left=96dp,bottom=20dp,size=68x56dp",
-                "ESCAPE": "right=20dp,bottom=20dp,size=68x56dp"}
+    controls = {key: _button_description(key, keys) for key in sorted(keys)}
     (logs / "build.json").write_text(json.dumps({"package": package, "activity": f"{package}.FcaSDLActivity",
         "label": target["name"], "keys": sorted(keys), "supported_touch_keys": sorted(supported),
-        "unsupported_key_behavior": "ignored" if ignored_keys else "build fails", "ignored_keys": ignored_keys, "controls": {key: controls[key] for key in sorted(keys)},
+        "unsupported_key_behavior": "ignored" if ignored_keys else "build fails", "ignored_keys": ignored_keys, "controls": controls,
         "apk": str(apk)}, indent=2) + "\n")
     return apk
 
@@ -406,6 +412,15 @@ public class FcaLauncherActivity extends Activity {
 """
 
 
+def _assets_cwd_source(env_name: str) -> str:
+    return (
+        "#include <stdlib.h>\n#include <unistd.h>\n"
+        "__attribute__((constructor)) static void fca_assets_chdir(void)\n{\n"
+        f'    const char *folder = getenv("{env_name}");\n'
+        "    if (folder && *folder) {\n        chdir(folder);\n    }\n}\n"
+    )
+
+
 def _launcher_source(package: str, env_name: str) -> str:
     return _LAUNCHER_TEMPLATE.replace("@PACKAGE@", package).replace("@ENV@", env_name)
 
@@ -436,7 +451,7 @@ public class FcaSDLActivity extends SDLActivity {{
         super.onCreate(state);
         controls = new FrameLayout(this);
         addContentView(controls, new FrameLayout.LayoutParams(-1, -1));
-        {''.join(_button_line(key) for key in sorted(keys))}
+        {''.join(_button_line(key, keys) for key in sorted(keys))}
     }}
 
     private void addButton(String label, final int key, int gravity, int x, int y) {{
@@ -466,12 +481,44 @@ public class FcaSDLActivity extends SDLActivity {{
 '''
 
 
-def _button_line(key: str) -> str:
+_TOUCH_KEYS = ("LEFT", "RIGHT", "UP", "DOWN", "SPACE", "RETURN", "ESCAPE")
+_KEYCODES = {
+    "LEFT": ("LEFT", "KEYCODE_DPAD_LEFT"),
+    "RIGHT": ("RIGHT", "KEYCODE_DPAD_RIGHT"),
+    "UP": ("UP", "KEYCODE_DPAD_UP"),
+    "DOWN": ("DOWN", "KEYCODE_DPAD_DOWN"),
+    "SPACE": ("SPACE", "KEYCODE_SPACE"),
+    "RETURN": ("ENTER", "KEYCODE_ENTER"),
+    "ESCAPE": ("ESC", "KEYCODE_ESCAPE"),
+}
+
+
+def _button_position(key: str, keys: set[str] | None) -> tuple[str, int, int]:
+    cross = bool(keys and keys & {"UP", "DOWN"})
     if key == "LEFT":
-        return '        addButton("LEFT", KeyEvent.KEYCODE_DPAD_LEFT, Gravity.BOTTOM | Gravity.LEFT, 20, 20);\n'
+        return "LEFT", 20, 20
     if key == "RIGHT":
-        return '        addButton("RIGHT", KeyEvent.KEYCODE_DPAD_RIGHT, Gravity.BOTTOM | Gravity.LEFT, 96, 20);\n'
-    return '        addButton("ESC", KeyEvent.KEYCODE_ESCAPE, Gravity.BOTTOM | Gravity.RIGHT, 20, 20);\n'
+        return "LEFT", (172 if cross else 96), 20
+    if key == "DOWN":
+        return "LEFT", 96, 20
+    if key == "UP":
+        return "LEFT", 96, 84
+    if key == "RETURN":
+        return "RIGHT", 96, 20
+    if key == "SPACE":
+        return "RIGHT", 20, 84
+    return "RIGHT", 20, 20
+
+
+def _button_description(key: str, keys: set[str] | None) -> str:
+    side, x, y = _button_position(key, keys)
+    return f"{side.lower()}={x}dp,bottom={y}dp,size=68x56dp"
+
+
+def _button_line(key: str, keys: set[str] | None = None) -> str:
+    label, keycode = _KEYCODES.get(key, _KEYCODES["ESCAPE"])
+    side, x, y = _button_position(key, keys)
+    return f'        addButton("{label}", KeyEvent.{keycode}, Gravity.BOTTOM | Gravity.{side}, {x}, {y});\n'
 
 
 def _safe_target_name(name: str) -> bool:

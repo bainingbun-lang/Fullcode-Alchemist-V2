@@ -49,7 +49,7 @@ class LauncherTests(unittest.TestCase):
 
 
 class OptionTests(unittest.TestCase):
-    FILES = {"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { int k = SDLK_SPACE; return k; }\n"}
+    FILES = {"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { int k = SDLK_F5; return k; }\n"}
 
     def test_unmapped_keys_pass_only_when_asked(self):
         self.assertIn("touch profile currently supports", attempt(self.FILES))

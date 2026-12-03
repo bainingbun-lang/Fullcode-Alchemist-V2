@@ -39,7 +39,7 @@ class AndroidProfileGateTests(unittest.TestCase):
         self.assertTrue(message.startswith("Required Android build input does not exist"), message)
 
     def test_unsupported_keys_are_still_rejected(self):
-        message = attempt({"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { int k = SDLK_SPACE; return k; }\n"})
+        message = attempt({"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { int k = SDLK_F5; return k; }\n"})
         self.assertIn("touch profile currently supports", message)
 
     def test_project_without_c_or_cxx_sources_is_rejected(self):

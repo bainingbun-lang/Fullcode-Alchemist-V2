@@ -80,6 +80,8 @@ def main(argv=None) -> int:
     transmute.add_argument("--lib", action="append", default=[], help="extra library such as -lpng16, in link order")
     transmute.add_argument("--define", action="append", default=[], help="preprocessor definition NAME or NAME=VALUE")
     transmute.add_argument("--assets-dir", type=Path, help="data folder bundled in the APK")
+    transmute.add_argument("--assets-as", help="folder name that receives the data inside the data folder")
+    transmute.add_argument("--assets-cwd", action="store_true", help="start the game with the data folder as working directory")
     transmute.add_argument("--assets-env", help="environment variable that receives the data folder path")
     transmute.add_argument("--make-var", action="append", default=[], help="Makefile variable NAME=VALUE, as on the make command line")
     transmute.add_argument("--extra-source", type=Path, action="append", default=[], help="extra C or C++ file compiled with the project")
@@ -148,7 +150,8 @@ def main(argv=None) -> int:
                 assets_env=args.assets_env, ignore_unmapped_keys=args.ignore_unmapped_keys,
                 make_vars=_make_vars(args.make_var), program=args.program,
                 orientation=args.orientation, extra_sources=tuple(args.extra_source),
-                sources=tuple(args.source_file), win32_shim=args.win32_shim)
+                sources=tuple(args.source_file), win32_shim=args.win32_shim,
+                assets_as=args.assets_as, assets_cwd=args.assets_cwd)
             if args.export_source:
                 if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir or args.make_var or args.program or args.extra_source or args.source_file or args.win32_shim:
                     raise ValueError("--export-source does not support extra libraries, defines or data yet")
