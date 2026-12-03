@@ -42,6 +42,13 @@ def main(argv=None) -> int:
     transmute.add_argument("--framework-res", type=Path, default=Path("/system/framework/framework-res.apk"))
     transmute.add_argument("--sdl-java", type=Path, required=True)
     transmute.add_argument("--keystore", type=Path)
+    transmute.add_argument("--include-dir", type=Path, action="append", default=[], help="extra header directory")
+    transmute.add_argument("--lib-dir", type=Path, action="append", default=[], help="extra library directory")
+    transmute.add_argument("--lib", action="append", default=[], help="extra library such as -lpng16, in link order")
+    transmute.add_argument("--define", action="append", default=[], help="preprocessor definition NAME or NAME=VALUE")
+    transmute.add_argument("--assets-dir", type=Path, help="data folder bundled in the APK")
+    transmute.add_argument("--assets-env", help="environment variable that receives the data folder path")
+    transmute.add_argument("--ignore-unmapped-keys", action="store_true", help="build even if the code uses keys without a touch control")
     args = parser.parse_args(argv)
 
     try:
@@ -70,8 +77,13 @@ def main(argv=None) -> int:
                 sdl_library=args.sdl_library, sdl_include=args.sdl_include,
                 gfx_include=args.gfx_include, gfx_library=args.gfx_library, sysroot=args.sysroot,
                 android_jar=args.android_jar, framework_res=args.framework_res,
-                sdl_java=args.sdl_java, keystore=args.keystore)
+                sdl_java=args.sdl_java, keystore=args.keystore,
+                extra_includes=tuple(args.include_dir), extra_lib_dirs=tuple(args.lib_dir),
+                extra_libs=tuple(args.lib), defines=tuple(args.define), assets_dir=args.assets_dir,
+                assets_env=args.assets_env, ignore_unmapped_keys=args.ignore_unmapped_keys)
             if args.export_source:
+                if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir:
+                    raise ValueError("--export-source does not support extra libraries, defines or data yet")
                 if not args.sdl_source or not args.gfx_source:
                     raise ValueError("--export-source requires --sdl-source and --gfx-source")
                 export_android_source_into(args.output, args.sdl_source, args.gfx_source)

@@ -33,7 +33,11 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   sdl_include: Path, gfx_include: Path, gfx_library: Path, sysroot: Path,
                   android_jar: Path, revision: str | None = None,
                   framework_res: Path = Path("/system/framework/framework-res.apk"),
-                  sdl_java: Path, keystore: Path | None = None) -> Path:
+                  sdl_java: Path, keystore: Path | None = None,
+                  extra_includes: tuple[Path, ...] = (), extra_lib_dirs: tuple[Path, ...] = (),
+                  extra_libs: tuple[str, ...] = (), defines: tuple[str, ...] = (),
+                  assets_dir: Path | None = None, assets_env: str | None = None,
+                  ignore_unmapped_keys: bool = False) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -52,8 +56,19 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         raise ValueError("Android profile supports one CMake project written in C or C++")
     supported = {"LEFT", "RIGHT", "ESCAPE"}
     keys = set(report["input"]["keys"])
-    if not keys.issubset(supported):
+    ignored_keys = sorted(keys - supported)
+    if ignored_keys and not ignore_unmapped_keys:
         raise ValueError("Android touch profile currently supports detected SDLK_LEFT, SDLK_RIGHT, and SDLK_ESCAPE")
+    keys &= supported
+    if bool(assets_dir) != bool(assets_env):
+        raise ValueError("--assets-dir and --assets-env go together")
+    if assets_env and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", assets_env):
+        raise ValueError(f"Invalid environment variable name: {assets_env!r}")
+    if assets_dir and not Path(assets_dir).is_dir():
+        raise ValueError(f"Assets directory does not exist: {assets_dir}")
+    for name in defines:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(=.*)?", name):
+            raise ValueError(f"Invalid define: {name!r}")
     targets = [item for item in report["targets"] if item["type"] == "executable"]
     if len(targets) != 1 or not targets[0]["sources"]:
         raise ValueError("Android profile requires exactly one CMake executable with listed C or C++ sources")
@@ -107,14 +122,15 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     cxx = Path(shutil.which("clang++") or "clang++")
     uses_cxx = any(Path(name).suffix.lower() in _CXX_SUFFIXES for name in target["sources"])
     include_dirs = [root / item for item in target["include_dirs"]]
-    include_dirs.extend((generated, sdl_include, gfx_include, sdl_include.parent.parent / "include-config-release/SDL2"))
+    include_dirs.extend((generated, *map(Path, extra_includes), sdl_include, gfx_include,
+                         sdl_include.parent.parent / "include-config-release/SDL2"))
     objects = []
     for index, relative in enumerate(target["sources"]):
         obj = build / f"source-{index:03}.o"
         is_cxx = Path(relative).suffix.lower() in _CXX_SUFFIXES
         compiler = ["ccache", str(cxx if is_cxx else cc)] if shutil.which("ccache") else [str(cxx if is_cxx else cc)]
         command = [*compiler, f"--target={abi}", f"--sysroot={sysroot}", "-std=c++17" if is_cxx else "-std=c17",
-                   "-fPIC", "-O2", "-Wall", "-Wextra"]
+                   "-fPIC", "-O2", "-Wall", "-Wextra", *(f"-D{name}" for name in defines)]
         command.extend(f"-I{path}" for path in include_dirs)
         command.extend(("-c", str(root / relative), "-o", str(obj)))
         run(f"compile-{index:03}", command)
@@ -127,7 +143,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     run("link", [str(cxx if uses_cxx else cc), f"--target={abi}", f"--sysroot={sysroot}", "--unwindlib=none",
                   *(("-nostdlib++",) if uses_cxx else ()),
                   "-shared", "-fPIC", *map(str, objects), str(gfx_library), *map(str, unwinders[-1:]),
-                  f"-L{sdl_library.parent}", "-lSDL2", *(("-lc++_shared",) if uses_cxx else ()),
+                  f"-L{sdl_library.parent}", *(f"-L{path}" for path in extra_lib_dirs), *extra_libs,
+                  "-lSDL2", *(("-lc++_shared",) if uses_cxx else ()),
                   "-landroid", "-llog", "-lGLESv1_CM",
                   "-lGLESv2", "-lOpenSLES", "-lEGL", "-ldl", "-lm",
                   "-Wl,--no-undefined", "-Wl,-soname,libmain.so", "-o", str(main_lib)])
@@ -142,8 +159,15 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         raise ValueError(f"Upstream SDL2 Java sources not found: {java_src}")
     app_java = build / "FcaSDLActivity.java"
     app_java.write_text(_activity_source(package, keys))
+    extra_java = []
+    assets_root = build / "assets"
+    if assets_dir:
+        shutil.copytree(assets_dir, assets_root / "fca-data")
+        launcher_java = build / "FcaLauncherActivity.java"
+        launcher_java.write_text(_launcher_source(package, assets_env))
+        extra_java.append(str(launcher_java))
     run("javac", ["javac", "--release", "8", "-classpath", str(android_jar), "-d", str(classes),
-                  *map(str, java_files), str(app_java)])
+                  *map(str, java_files), str(app_java), *extra_java])
     dex_dir = build / "dex"
     dex_dir.mkdir(exist_ok=True)
     run("d8", ["d8", "--min-api", "24", "--lib", str(android_jar), "--output", str(dex_dir),
@@ -151,20 +175,12 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
 
     manifest = build / "AndroidManifest.xml"
     permissions_xml, orientation = manifest_options(report)
-    manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
-  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
-{permissions_xml}  <application android:label="{escape(target['name'])}" android:hasCode="true" android:theme="@android:style/Theme.Material.NoActionBar" android:hardwareAccelerated="true">
-    <activity android:name="{package}.FcaSDLActivity" android:screenOrientation="{orientation}" android:configChanges="orientation|keyboardHidden|screenSize|uiMode" android:exported="true">
-      <meta-data android:name="android.app.lib_name" android:value="main" />
-      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
-    </activity>
-  </application>
-</manifest>
-''')
+    manifest.write_text(_manifest_xml(package, target["name"], permissions_xml, orientation, bool(assets_dir)))
     unsigned = build / "unsigned.apk"
     run("aapt2", ["aapt2", "link", "-o", str(unsigned), "--manifest", str(manifest),
                    "--min-sdk-version", "24", "--target-sdk-version", "35", "--version-code", "1",
-                   "--version-name", "1.0", "-I", str(framework_res)])
+                   "--version-name", "1.0", "-I", str(framework_res),
+                   *(("-A", str(assets_root)) if assets_dir else ())])
     with zipfile.ZipFile(unsigned) as bundle:
         bundle.extractall(stage)
     (stage / "lib/arm64-v8a").mkdir(parents=True)
@@ -203,7 +219,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                 "ESCAPE": "right=20dp,bottom=20dp,size=68x56dp"}
     (logs / "build.json").write_text(json.dumps({"package": package, "activity": f"{package}.FcaSDLActivity",
         "label": target["name"], "keys": sorted(keys), "supported_touch_keys": sorted(supported),
-        "unsupported_key_behavior": "build fails", "controls": {key: controls[key] for key in sorted(keys)},
+        "unsupported_key_behavior": "ignored" if ignored_keys else "build fails", "ignored_keys": ignored_keys, "controls": {key: controls[key] for key in sorted(keys)},
         "apk": str(apk)}, indent=2) + "\n")
     return apk
 
@@ -240,6 +256,126 @@ def export_android_source_into(output: Path, sdl_source: Path, gfx_source: Path)
     shutil.copy2(Path(__file__).with_name("android_source_builder.py"), source / "build.py")
     (source / "README.md").write_text(_export_instructions())
     return source
+
+
+def _manifest_xml(package: str, label: str, permissions_xml: str, orientation: str, launcher: bool) -> str:
+    intent = '<intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>'
+    game_filter = "" if launcher else f"\n      {intent}"
+    launcher_activity = (
+        f'\n    <activity android:name="{package}.FcaLauncherActivity" android:screenOrientation="{orientation}" '
+        f'android:exported="true">\n      {intent}\n    </activity>'
+        if launcher else ""
+    )
+    return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+{permissions_xml}  <application android:label="{escape(label)}" android:hasCode="true" android:theme="@android:style/Theme.Material.NoActionBar" android:hardwareAccelerated="true">{launcher_activity}
+    <activity android:name="{package}.FcaSDLActivity" android:screenOrientation="{orientation}" android:configChanges="orientation|keyboardHidden|screenSize|uiMode" android:exported="{"false" if launcher else "true"}">
+      <meta-data android:name="android.app.lib_name" android:value="main" />{game_filter}
+    </activity>
+  </application>
+</manifest>
+'''
+
+
+_LAUNCHER_TEMPLATE = """package @PACKAGE@;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.res.AssetManager;
+import android.os.Bundle;
+import android.system.Os;
+import android.view.Gravity;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+
+public class FcaLauncherActivity extends Activity {
+    private TextView status;
+
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        status = new TextView(this);
+        status.setGravity(Gravity.CENTER);
+        status.setTextSize(18);
+        status.setText("Preparando datos...");
+        setContentView(status);
+        new Thread(new Runnable() {
+            public void run() { prepare(); }
+        }).start();
+    }
+
+    private void prepare() {
+        try {
+            File root = new File(getFilesDir(), "fca-data");
+            File mark = new File(getFilesDir(), "fca-data.listo");
+            String stamp = String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
+            if (!mark.isFile() || !stamp.equals(read(mark))) {
+                delete(root);
+                copy(getAssets(), "fca-data", root);
+                write(mark, stamp);
+            }
+            Os.setenv("@ENV@", root.getAbsolutePath(), true);
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    startActivity(new Intent(FcaLauncherActivity.this, FcaSDLActivity.class));
+                    finish();
+                }
+            });
+        } catch (final Exception error) {
+            runOnUiThread(new Runnable() {
+                public void run() { status.setText("No se pudieron preparar los datos: " + error); }
+            });
+        }
+    }
+
+    private static void copy(AssetManager assets, String path, File target) throws IOException {
+        String[] names = assets.list(path);
+        if (names != null && names.length > 0) {
+            target.mkdirs();
+            for (String name : names) copy(assets, path + "/" + name, new File(target, name));
+            return;
+        }
+        File parent = target.getParentFile();
+        if (parent != null) parent.mkdirs();
+        try (InputStream in = assets.open(path); OutputStream out = new FileOutputStream(target)) {
+            byte[] buffer = new byte[65536];
+            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        } catch (IOException missing) {
+            target.mkdirs();
+        }
+    }
+
+    private static void delete(File file) {
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) delete(child);
+        file.delete();
+    }
+
+    private static String read(File file) throws IOException {
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            byte[] data = new byte[(int) file.length()];
+            int offset = 0;
+            while (offset < data.length) {
+                int n = in.read(data, offset, data.length - offset);
+                if (n < 0) break;
+                offset += n;
+            }
+            return new String(data, 0, offset);
+        }
+    }
+
+    private static void write(File file, String text) throws IOException {
+        try (OutputStream out = new FileOutputStream(file)) { out.write(text.getBytes()); }
+    }
+}
+"""
+
+
+def _launcher_source(package: str, env_name: str) -> str:
+    return _LAUNCHER_TEMPLATE.replace("@PACKAGE@", package).replace("@ENV@", env_name)
 
 
 def _export_instructions() -> str:

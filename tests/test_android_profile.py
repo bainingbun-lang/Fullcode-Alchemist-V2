@@ -7,7 +7,7 @@ from fca.build.android import build_android
 MISSING = Path("/nonexistent/fca-tool")
 
 
-def attempt(files: dict[str, str]) -> str:
+def attempt(files: dict[str, str], **extra) -> str:
     with tempfile.TemporaryDirectory() as temp:
         project = Path(temp) / "project"
         for name, content in files.items():
@@ -18,6 +18,7 @@ def attempt(files: dict[str, str]) -> str:
             build_android(
                 project, output=Path(temp) / "out", sdl_library=MISSING, sdl_include=MISSING,
                 gfx_include=MISSING, gfx_library=MISSING, sysroot=MISSING, android_jar=MISSING, sdl_java=MISSING,
+                **extra,
             )
         except ValueError as error:
             return str(error)
