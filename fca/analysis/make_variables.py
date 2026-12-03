@@ -134,8 +134,9 @@ def _condition(directive: str, arguments: str, variables: dict[str, str]) -> boo
     return (left == right) == (directive == "ifeq")
 
 
-def expand_make_variables(text: str) -> dict[str, str]:
-    variables: dict[str, str] = {}
+def expand_make_variables(text: str, overrides: dict[str, str] | None = None) -> dict[str, str]:
+    fixed = {name: " ".join(value.split()) for name, value in (overrides or {}).items()}
+    variables: dict[str, str] = dict(fixed)
     conditionals: list[tuple[bool, bool]] = []
     active = True
     for raw in _CONTINUATION.sub(r"\1 ", text).splitlines():
@@ -145,7 +146,7 @@ def expand_make_variables(text: str) -> dict[str, str]:
         assignment = _ASSIGNMENT.fullmatch(line)
         if assignment:
             name, operator, value = assignment.groups()
-            if active and (operator != "?=" or name not in variables):
+            if active and name not in fixed and (operator != "?=" or name not in variables):
                 expanded = _expand(value, variables)
                 if operator == "+=":
                     expanded = variables.get(name, "") + " " + expanded

@@ -112,6 +112,24 @@ class ExpandMakeVariablesTests(unittest.TestCase):
         )
         self.assertEqual(result["RESULT"], "literal assigned -g")
 
+    def test_overrides_win_over_assignments_like_the_command_line(self):
+        text = "A = file\nB := file\nA += more\nC ?= file\n"
+        result = expand_make_variables(text, {"A": "cli", "C": "cli"})
+        self.assertEqual(result["A"], "cli")
+        self.assertEqual(result["B"], "file")
+        self.assertEqual(result["C"], "cli")
+
+    def test_overrides_drive_conditionals_and_references(self):
+        text = "ifeq ($(MODE),fast)\nFLAGS = -O3\nelse\nFLAGS = -O0\nendif\nOUT = $(MODE)-build\n"
+        self.assertEqual(expand_make_variables(text, {"MODE": "fast"})["FLAGS"], "-O3")
+        self.assertEqual(expand_make_variables(text, {"MODE": "fast"})["OUT"], "fast-build")
+        self.assertEqual(expand_make_variables(text)["FLAGS"], "-O0")
+
+    def test_overrides_are_normalized_and_not_mutated(self):
+        overrides = {"X": "  a   b "}
+        self.assertEqual(expand_make_variables("", overrides), {"X": "a b"})
+        self.assertEqual(overrides, {"X": "  a   b "})
+
     def test_empty_text(self):
         self.assertEqual(expand_make_variables(""), {})
 
