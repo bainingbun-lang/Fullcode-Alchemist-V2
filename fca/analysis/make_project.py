@@ -31,7 +31,7 @@ def _clean_directory(path: str) -> str:
 
 
 def analyze_make_project(text: str, files: set[str], overrides: dict[str, str] | None = None) -> dict:
-    variables = expand_make_variables(text, overrides)
+    variables = expand_make_variables(text, overrides, files)
     flags = _words(variables, _FLAG_SUFFIXES)
     defines = _unique(word[2:] for word in flags if word.startswith("-D") and len(word) > 2)
     include_dirs = _unique(_clean_directory(word[2:]) for word in flags if word.startswith("-I") and len(word) > 2)
@@ -39,7 +39,7 @@ def analyze_make_project(text: str, files: set[str], overrides: dict[str, str] |
         word[2:] for word in _words(variables, _LIBRARY_SUFFIXES) if word.startswith("-l") and len(word) > 2
     )
     targets = []
-    for program in find_make_programs(text, overrides):
+    for program in find_make_programs(text, overrides, files):
         resolved = resolve_make_objects(program["objects"], files)
         targets.append({
             "name": program["name"],
