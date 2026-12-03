@@ -83,6 +83,19 @@ def _include_aliases(root: Path, compiler: str, target: Path) -> Path | None:
     return target
 
 
+_PRAGMA_LIBRARY = re.compile(r'^[ \t]*#[ \t]*pragma[ \t]+comment[ \t]*\([ \t]*lib[ \t]*,[ \t]*"([^"\n]+)"', re.MULTILINE)
+
+
+def _pragma_libraries(root: Path) -> list[str]:
+    names = set()
+    for path in root.rglob("*"):
+        if path.is_file() and path.suffix.lower() in _SOURCE_SUFFIXES | _HEADER_SUFFIXES:
+            for name in _PRAGMA_LIBRARY.findall(path.read_text(encoding="utf-8", errors="replace")):
+                name = name.strip().lower()
+                names.add(name[:-4] if name.endswith(".lib") else name)
+    return [f"-l{name}" for name in sorted(names)]
+
+
 def _uses_wide_entry(report: dict) -> bool:
     return any(item.get("entry") == "wWinMain" for item in report["features"].get("win32", {}).values())
 
@@ -164,7 +177,7 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
     exe = output / f"{name}.exe"
     link = [cxx_compiler, *objects, "-o", str(exe), "-static", "-static-libgcc", "-static-libstdc++",
             "-mwindows" if gui else "-mconsole", *(("-municode",) if _uses_wide_entry(report) else ()),
-            *libs, *_import_libraries(report), *_directx_libraries(report), *_SYSTEM_LIBRARIES]
+            *libs, *_import_libraries(report), *_pragma_libraries(root), *_directx_libraries(report), *_SYSTEM_LIBRARIES]
     _run(link, logs / "link.log")
     (output / "build.json").write_text(json.dumps({
         "name": name, "arch": arch, "subsystem": "windows" if gui else "console",

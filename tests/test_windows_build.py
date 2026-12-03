@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fca.build.windows import _import_libraries, build_windows
+from fca.build.windows import _import_libraries, _pragma_libraries, build_windows
 
 HAS_COMPILER = shutil.which("x86_64-w64-mingw32-gcc") is not None and shutil.which("x86_64-w64-mingw32-g++") is not None
 
@@ -169,6 +169,21 @@ class MsvcCompatTests(unittest.TestCase):
             project = make_project(Path(temp), {"c.c": CONSOLE})
             exe = build_windows(project, output=Path(temp) / "out", sources=("c.c",))
             self.assertTrue(exe.is_file())
+
+
+class PragmaLibraryTests(unittest.TestCase):
+    def test_pragma_comment_libraries_become_link_options(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = make_project(Path(temp), {
+                "a.cpp": '#pragma comment(lib, "d2d1")\n#pragma comment ( lib , "Ws2_32.lib" )\nint main() { return 0; }\n',
+                "b.h": '  #  pragma comment(lib,"dwrite")\n',
+                "c.cpp": '#pragma comment(linker, "/subsystem:windows")\n// #pragma comment(lib, "nope")\n',
+            })
+            self.assertEqual(_pragma_libraries(root), ["-ld2d1", "-ldwrite", "-lws2_32"])
+
+    def test_no_pragmas_gives_no_libraries(self):
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertEqual(_pragma_libraries(make_project(Path(temp), {"a.c": CONSOLE})), [])
 
 
 if __name__ == "__main__":
