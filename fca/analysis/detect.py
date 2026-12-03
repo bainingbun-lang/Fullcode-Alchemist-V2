@@ -21,6 +21,9 @@ _CMAKE_ROOT_VARIABLES = {
     "CMAKE_CURRENT_BINARY_DIR": ".",
     "CMAKE_SOURCE_DIR": ".",
     "CMAKE_CURRENT_SOURCE_DIR": ".",
+    "CMAKE_CURRENT_LIST_DIR": ".",
+    "PROJECT_SOURCE_DIR": ".",
+    "CMAKE_HOME_DIRECTORY": ".",
 }
 _CMAKE_FALSE_VALUES = {"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"}
 
@@ -166,8 +169,9 @@ def _cmake_directory(root: Path, base: str, text: str, variables: dict[str, str]
             cache_index = next((index for index, word in enumerate(words[1:], start=1)
                                 if word.upper() == "CACHE"), len(words))
             variables[words[0]] = " ".join(words[1:cache_index])
-        elif command == "file" and len(words) > 2 and words[0].upper() == "GLOB":
-            glob_specs.append((words[1], [word for word in words[2:] if word.upper() != "CONFIGURE_DEPENDS"]))
+        elif command == "file" and len(words) > 2 and words[0].upper() in ("GLOB", "GLOB_RECURSE"):
+            glob_specs.append((words[1], [word for word in words[2:] if word.upper() not in ("CONFIGURE_DEPENDS", "FOLLOW_SYMLINKS")],
+                               words[0].upper() == "GLOB_RECURSE"))
         elif command == "find_package" and words:
             state["dependencies"].add(words[0])
         elif command == "add_definitions":
@@ -175,15 +179,20 @@ def _cmake_directory(root: Path, base: str, text: str, variables: dict[str, str]
         elif command == "add_subdirectory" and words:
             subdirectories.append(words[0])
 
-    for variable, patterns in glob_specs:
+    for variable, patterns, recursive in glob_specs:
         expanded = []
         for pattern in patterns:
-            relative = Path(pattern)
-            if relative.is_absolute() or ".." in relative.parts or "$" in pattern:
+            relative = _cmake_path(pattern, variables)
+            if relative is None:
                 continue
-            expanded.extend(p.relative_to(directory).as_posix() for p in directory.glob(pattern)
-                            if p.is_file() and _inside_root(root, p))
-        variables[variable] = " ".join(sorted(expanded))
+            if not recursive:
+                matches = directory.glob(relative.as_posix())
+            elif relative.parent == Path("."):
+                matches = directory.rglob(relative.name)
+            else:
+                matches = directory.glob(f"{relative.parent.as_posix()}/**/{relative.name}")
+            expanded.extend(p.relative_to(directory).as_posix() for p in matches if p.is_file() and _inside_root(root, p))
+        variables[variable] = " ".join(sorted(set(expanded)))
 
     state["generated_headers"].update(_generated_headers(root, calls, variables, base))
 
@@ -199,6 +208,10 @@ def _cmake_directory(root: Path, base: str, text: str, variables: dict[str, str]
                     path = directory / source
                     if path.is_file() and _inside_root(root, path) and path.suffix.lower() in _SOURCE_SUFFIXES:
                         sources_for_target.append(path.relative_to(root).as_posix())
+            existing = next((item for item in targets if item["name"] == target), None)
+            if existing:
+                existing["sources"] = sorted(set(existing["sources"]) | set(sources_for_target))
+                continue
             targets.append({"name": target, "type": "executable" if command == "add_executable" else "library",
                             "sources": sorted(set(sources_for_target)), "include_dirs": []})
         elif command == "target_include_directories" and len(words) > 1:
