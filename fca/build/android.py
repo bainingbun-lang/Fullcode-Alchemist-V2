@@ -144,6 +144,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
             raise ValueError(f"Generated header escapes the build directory: {name!r}")
         header.parent.mkdir(parents=True, exist_ok=True)
         header.write_text(content)
+    _sdl_header_alias(generated / "SDL2", (sdl_include, *map(Path, extra_includes), gfx_include,
+                                           sdl_include.parent.parent / "include-config-release/SDL2"))
     compat = generated / "fca_compat.h"
     compat.write_text(compat_header())
     if assets_cwd:
@@ -410,6 +412,18 @@ public class FcaLauncherActivity extends Activity {
     }
 }
 """
+
+
+def _sdl_header_alias(target: Path, directories) -> None:
+    target.mkdir(parents=True, exist_ok=True)
+    for directory in directories:
+        directory = Path(directory)
+        if not directory.is_dir():
+            continue
+        for header in sorted(directory.glob("SDL*.h")):
+            link = target / header.name
+            if not link.exists():
+                link.symlink_to(header.resolve())
 
 
 def _assets_cwd_source(env_name: str) -> str:
