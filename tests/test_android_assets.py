@@ -73,5 +73,12 @@ class OptionTests(unittest.TestCase):
         self.assertIn("Invalid define", message)
 
 
+    def test_extra_sources_must_exist_and_be_c_or_cxx(self):
+        message = attempt(self.FILES, ignore_unmapped_keys=True, extra_sources=(Path("/nonexistent/shim.c"),))
+        self.assertIn("Extra source must be an existing C or C++ file", message)
+        message = attempt(self.FILES, ignore_unmapped_keys=True, extra_sources=(Path(__file__),))
+        self.assertIn("Extra source must be an existing C or C++ file", message)
+
+
 if __name__ == "__main__":
     unittest.main()

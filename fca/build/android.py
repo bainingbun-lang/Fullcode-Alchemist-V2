@@ -40,7 +40,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   extra_libs: tuple[str, ...] = (), defines: tuple[str, ...] = (),
                   assets_dir: Path | None = None, assets_env: str | None = None,
                   ignore_unmapped_keys: bool = False, make_vars: dict[str, str] | None = None,
-                  program: str | None = None, orientation: str | None = None) -> Path:
+                  program: str | None = None, orientation: str | None = None,
+                  extra_sources: tuple[Path, ...] = ()) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -79,6 +80,9 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         names = ", ".join(sorted(item["name"] for item in targets)) or "none"
         raise ValueError(f"Android profile requires exactly one executable with listed C or C++ sources (choose with --program): {names}")
     target = targets[0]
+    for extra in extra_sources:
+        if not Path(extra).is_file() or Path(extra).suffix.lower() not in _CXX_SUFFIXES | {".c"}:
+            raise ValueError(f"Extra source must be an existing C or C++ file: {extra}")
     defines = (*target.get("defines", ()), *defines)
     if orientation is not None and orientation not in _ORIENTATIONS:
         raise ValueError(f"Invalid orientation: {orientation!r}")
@@ -136,7 +140,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     include_dirs.extend((generated, *map(Path, extra_includes), sdl_include, gfx_include,
                          sdl_include.parent.parent / "include-config-release/SDL2"))
     objects = []
-    for index, relative in enumerate(target["sources"]):
+    for index, relative in enumerate([*target["sources"], *map(str, extra_sources)]):
         obj = build / f"source-{index:03}.o"
         is_cxx = Path(relative).suffix.lower() in _CXX_SUFFIXES
         compiler = ["ccache", str(cxx if is_cxx else cc)] if shutil.which("ccache") else [str(cxx if is_cxx else cc)]

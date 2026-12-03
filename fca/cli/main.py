@@ -59,6 +59,7 @@ def main(argv=None) -> int:
     transmute.add_argument("--assets-dir", type=Path, help="data folder bundled in the APK")
     transmute.add_argument("--assets-env", help="environment variable that receives the data folder path")
     transmute.add_argument("--make-var", action="append", default=[], help="Makefile variable NAME=VALUE, as on the make command line")
+    transmute.add_argument("--extra-source", type=Path, action="append", default=[], help="extra C or C++ file compiled with the project")
     transmute.add_argument("--program", help="executable to build when the project defines several")
     transmute.add_argument("--orientation", help="screen orientation for the app")
     transmute.add_argument("--ignore-unmapped-keys", action="store_true", help="build even if the code uses keys without a touch control")
@@ -95,9 +96,9 @@ def main(argv=None) -> int:
                 extra_libs=tuple(args.lib), defines=tuple(args.define), assets_dir=args.assets_dir,
                 assets_env=args.assets_env, ignore_unmapped_keys=args.ignore_unmapped_keys,
                 make_vars=_make_vars(args.make_var), program=args.program,
-                orientation=args.orientation)
+                orientation=args.orientation, extra_sources=tuple(args.extra_source))
             if args.export_source:
-                if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir or args.make_var or args.program:
+                if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir or args.make_var or args.program or args.extra_source:
                     raise ValueError("--export-source does not support extra libraries, defines or data yet")
                 if not args.sdl_source or not args.gfx_source:
                     raise ValueError("--export-source requires --sdl-source and --gfx-source")
