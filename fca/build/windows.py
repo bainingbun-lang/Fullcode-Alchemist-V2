@@ -27,6 +27,7 @@ _DIRECTX_LIBRARIES = {
     "d3dcompiler.h": "-ld3dcompiler",
 }
 _SUBSYSTEMS = {"auto", "windows", "console"}
+_MSVC_COMPAT = "#include <algorithm>\nusing std::min;\nusing std::max;\n"
 
 
 def _directx_libraries(report: dict) -> list[str]:
@@ -144,6 +145,8 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
         flags.extend(("-idirafter", str(aliases)))
     for relative in {str(Path(item).parent) for item in chosen} | set(target["include_dirs"]) | set(include_dirs):
         flags.append(f"-I{root / relative}")
+    compat = output / "msvc-compat.h"
+    compat.write_text(_MSVC_COMPAT)
     objects = []
     objects_dir = output / "objects"
     objects_dir.mkdir()
@@ -152,7 +155,8 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
     for index, relative in enumerate(chosen):
         is_cxx = Path(relative).suffix.lower() in _CXX_SUFFIXES
         obj = objects_dir / f"{index:03}.o"
-        command = [cxx_compiler if is_cxx else c_compiler, *flags, "-c", str(root / relative), "-o", str(obj)]
+        command = [cxx_compiler if is_cxx else c_compiler, *flags, *(("-include", str(compat)) if is_cxx else ()),
+                   "-c", str(root / relative), "-o", str(obj)]
         _run(command, logs / f"compile-{index:03}.log")
         objects.append(str(obj))
 

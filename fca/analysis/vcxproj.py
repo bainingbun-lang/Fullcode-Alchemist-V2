@@ -4,6 +4,7 @@ from pathlib import PureWindowsPath
 import xml.etree.ElementTree as ET
 
 _MSBUILD_NAMESPACE = "http://schemas.microsoft.com/developer/msbuild/2003"
+_CHARACTER_SET_DEFINES = {"Unicode": ("UNICODE", "_UNICODE"), "MultiByte": ("_MBCS",)}
 _PROJECT_TAGS = {"Project", f"{{{_MSBUILD_NAMESPACE}}}Project"}
 _WINDOWS_SYSTEM_LIBRARIES = {
     "advapi32.lib",
@@ -133,7 +134,8 @@ def parse_vcxproj(xml_text: str) -> dict:
         "sources": sorted(_include_values(root, "ClCompile")),
         "includes": sorted(_setting_values(root, "AdditionalIncludeDirectories")),
         "libs": sorted(libraries),
-        "defines": sorted(value for value in _setting_values(root, "PreprocessorDefinitions") if "$(" not in value),
+        "defines": sorted({value for value in _setting_values(root, "PreprocessorDefinitions") if "$(" not in value}
+                          | set(_CHARACTER_SET_DEFINES.get(_first_text(root, "CharacterSet"), ()))),
         "type": _first_text(root, "ConfigurationType"),
         "name": _first_text(root, "TargetName") or _first_text(root, "ProjectName") or _first_text(root, "RootNamespace"),
     }

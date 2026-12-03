@@ -135,5 +135,14 @@ class ParseVcxprojTests(unittest.TestCase):
         self.assertEqual(parse_vcxproj(xml_text)["name"], "Fallback")
 
 
+    def test_character_set_adds_the_matching_definitions(self):
+        unicode_project = '<Project><PropertyGroup><CharacterSet>Unicode</CharacterSet></PropertyGroup></Project>'
+        multibyte = '<Project><PropertyGroup><CharacterSet>MultiByte</CharacterSet></PropertyGroup></Project>'
+        none = '<Project><PropertyGroup><CharacterSet>NotSet</CharacterSet></PropertyGroup></Project>'
+        self.assertEqual(parse_vcxproj(unicode_project)["defines"], ["UNICODE", "_UNICODE"])
+        self.assertEqual(parse_vcxproj(multibyte)["defines"], ["_MBCS"])
+        self.assertEqual(parse_vcxproj(none)["defines"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -155,5 +155,21 @@ class IncludeCaseTests(unittest.TestCase):
         self.assertEqual(aliases, [])
 
 
+@unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+class MsvcCompatTests(unittest.TestCase):
+    def test_cxx_code_can_use_min_and_max_after_windows_h(self):
+        source = "#include <windows.h>\nint main() { return min(1, 2) + max(0, 0) - 1; }\n"
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"m.cpp": source})
+            exe = build_windows(project, output=Path(temp) / "out", sources=("m.cpp",))
+            self.assertTrue(exe.is_file())
+
+    def test_c_sources_are_not_given_the_cxx_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"c.c": CONSOLE})
+            exe = build_windows(project, output=Path(temp) / "out", sources=("c.c",))
+            self.assertTrue(exe.is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
