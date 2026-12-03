@@ -1,0 +1,111 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from fca.build.windows import build_windows
+
+HAS_COMPILER = shutil.which("x86_64-w64-mingw32-gcc") is not None and shutil.which("x86_64-w64-mingw32-g++") is not None
+
+CONSOLE = "#include <windows.h>\nint main(void) { Sleep(1); return 0; }\n"
+GUI = "#include <windows.h>\nint WINAPI WinMain(HINSTANCE a, HINSTANCE b, LPSTR c, int d) { return 0; }\n"
+
+
+def make_project(root: Path, files: dict[str, str]) -> Path:
+    project = root / "project"
+    for name, content in files.items():
+        path = project / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    return project
+
+
+class WindowsBuildGateTests(unittest.TestCase):
+    def attempt(self, files, **options) -> str:
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), files)
+            output = options.pop("output", Path(temp) / "out")
+            try:
+                build_windows(project, output=output, **options)
+            except ValueError as error:
+                return str(error)
+        return ""
+
+    def test_rejects_unknown_architecture_and_subsystem(self):
+        self.assertIn("Unsupported Windows architecture", self.attempt({"a.c": CONSOLE}, arch="mips"))
+        self.assertIn("Invalid subsystem", self.attempt({"a.c": CONSOLE}, subsystem="native"))
+
+    def test_rejects_invalid_defines(self):
+        self.assertIn("Invalid define", self.attempt({"a.c": CONSOLE}, defines=("bad define",)))
+
+    def test_output_cannot_be_inside_the_project(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"a.c": CONSOLE})
+            with self.assertRaises(ValueError):
+                build_windows(project, output=project / "out", sources=("a.c",))
+
+    @unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+    def test_needs_a_program_or_explicit_sources(self):
+        message = self.attempt({"readme.txt": "nada"})
+        self.assertIn("exactly one executable", message)
+
+    @unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+    def test_explicit_sources_must_be_inside_the_project(self):
+        message = self.attempt({"a.c": CONSOLE}, sources=("missing.c",))
+        self.assertIn("Source must be an existing C or C++ file", message)
+        message = self.attempt({"a.c": CONSOLE}, sources=("../outside.c",))
+        self.assertIn("Source must be an existing C or C++ file", message)
+
+
+@unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+class WindowsBuildTests(unittest.TestCase):
+    def build(self, files, **options):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        project = make_project(Path(temp.name), files)
+        output = Path(temp.name) / "out"
+        exe = build_windows(project, output=output, **options)
+        return exe, json.loads((output / "build.json").read_text())
+
+    def test_builds_a_windows_executable_from_explicit_sources(self):
+        exe, info = self.build({"a.c": CONSOLE}, sources=("a.c",))
+        self.assertEqual(exe.name, "a.exe")
+        self.assertEqual(exe.read_bytes()[:2], b"MZ")
+        self.assertEqual(info["subsystem"], "console")
+        self.assertEqual(info["arch"], "x86_64")
+
+    def test_winmain_selects_the_windows_subsystem(self):
+        _, info = self.build({"g.c": GUI}, sources=("g.c",))
+        self.assertEqual(info["subsystem"], "windows")
+
+    def test_subsystem_can_be_forced(self):
+        _, info = self.build({"a.c": CONSOLE}, sources=("a.c",), subsystem="windows")
+        self.assertEqual(info["subsystem"], "windows")
+
+    def test_builds_a_make_project_by_program_name(self):
+        files = {"Makefile": "app: main.o\n\tcc -o $@ main.o\n", "main.c": CONSOLE}
+        exe, _ = self.build(files, program="app")
+        self.assertEqual(exe.name, "app.exe")
+
+    def test_c_and_cxx_sources_link_together(self):
+        files = {"m.cpp": 'extern "C" int helper(void);\nint main() { return helper(); }\n', "h.c": "int helper(void) { return 0; }\n"}
+        exe, info = self.build(files, sources=("m.cpp", "h.c"))
+        self.assertEqual(exe.name, "m.exe")
+        self.assertEqual(info["sources"], ["m.cpp", "h.c"])
+
+    def test_defines_reach_the_compiler(self):
+        source = "#ifndef MARK\n#error falta MARK\n#endif\nint main(void) { return 0; }\n"
+        exe, _ = self.build({"d.c": source}, sources=("d.c",), defines=("MARK=1",))
+        self.assertTrue(exe.is_file())
+
+    def test_compile_errors_are_reported_with_the_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"bad.c": "int main( {\n"})
+            with self.assertRaises(ValueError) as caught:
+                build_windows(project, output=Path(temp) / "out", sources=("bad.c",))
+        self.assertIn("compile-000 failed", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

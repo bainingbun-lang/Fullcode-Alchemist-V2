@@ -9,6 +9,7 @@ from pathlib import Path
 from fca.analysis.detect import analyze_project
 from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
+from fca.build.windows import build_windows
 from fca.verify.android import read_report, verify_android
 
 
@@ -34,6 +35,18 @@ def main(argv=None) -> int:
     verify.add_argument("--quick", action="store_true", help="capture for 5 seconds instead of 11")
     report_cmd = commands.add_parser("report", help="show the saved Android verification report")
     report_cmd.add_argument("output", type=Path, help="APK or output directory containing reports/verification.json")
+    windows = commands.add_parser("winbuild", help="cross-compile a Windows project into an .exe")
+    windows.add_argument("source", type=Path)
+    windows.add_argument("--output", type=Path, required=True)
+    windows.add_argument("--program", help="executable to build when the project defines several")
+    windows.add_argument("--source-file", action="append", default=[], help="C or C++ file to build, relative to the project")
+    windows.add_argument("--define", action="append", default=[])
+    windows.add_argument("--include-dir", action="append", default=[])
+    windows.add_argument("--lib", action="append", default=[])
+    windows.add_argument("--make-var", action="append", default=[])
+    windows.add_argument("--subsystem", choices=("auto", "windows", "console"), default="auto")
+    windows.add_argument("--arch", choices=("x86_64", "arm64"), default="x86_64")
+    windows.add_argument("--revision")
     transmute = commands.add_parser("transmute", help="build a source project for a native platform")
     transmute.add_argument("source", type=Path)
     transmute.add_argument("--target", choices=("android-arm64",), required=True)
@@ -84,6 +97,12 @@ def main(argv=None) -> int:
             if result.get("error"):
                 print(f"Error: {result['error']}")
             return 0 if result.get("status") == "passed" else 2
+        if args.command == "winbuild":
+            exe = build_windows(args.source, output=args.output, program=args.program, sources=tuple(args.source_file),
+                defines=tuple(args.define), include_dirs=tuple(args.include_dir), libs=tuple(args.lib),
+                make_vars=_make_vars(args.make_var), subsystem=args.subsystem, arch=args.arch, revision=args.revision)
+            print(exe)
+            return 0
         if args.command == "transmute":
             if not args.apk:
                 raise ValueError("Android transmute requires --apk")
