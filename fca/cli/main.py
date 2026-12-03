@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from fca.analysis.detect import analyze_project
+from fca.analysis.importer import import_project
+from fca.build.android import build_android, export_android_source_into
+from fca.verify.android import read_report, verify_android
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="fca")
+    commands = parser.add_subparsers(dest="command", required=True)
+    analyze = commands.add_parser("analyze", help="statically inventory a local project or ZIP")
+    analyze.add_argument("source", type=Path)
+    analyze.add_argument("--revision", help="full commit ID for a local Git repository")
+    verify = commands.add_parser("verify", help="install and launch an Android APK on a virtual display")
+    verify.add_argument("output", type=Path, help="APK or output directory containing the built APK")
+    verify.add_argument("--serial", required=True, help="ADB device serial")
+    verify.add_argument("--quick", action="store_true", help="capture for 5 seconds instead of 11")
+    report_cmd = commands.add_parser("report", help="show the saved Android verification report")
+    report_cmd.add_argument("output", type=Path, help="APK or output directory containing reports/verification.json")
+    transmute = commands.add_parser("transmute", help="build a source project for a native platform")
+    transmute.add_argument("source", type=Path)
+    transmute.add_argument("--target", choices=("android-arm64",), required=True)
+    transmute.add_argument("--apk", action="store_true", help="package and sign an Android APK")
+    transmute.add_argument("--export-source", action="store_true", help="include a relocatable source bundle and rebuild plan")
+    transmute.add_argument("--sdl-source", type=Path)
+    transmute.add_argument("--gfx-source", type=Path)
+    transmute.add_argument("--output", type=Path, default=Path("logs/android-builder/output"))
+    transmute.add_argument("--revision", help="full commit ID for a local Git repository")
+    transmute.add_argument("--sdl-library", type=Path, required=True)
+    transmute.add_argument("--sdl-include", type=Path, required=True)
+    transmute.add_argument("--gfx-include", type=Path, required=True)
+    transmute.add_argument("--gfx-library", type=Path, required=True)
+    transmute.add_argument("--sysroot", type=Path, required=True)
+    transmute.add_argument("--android-jar", type=Path, required=True)
+    transmute.add_argument("--framework-res", type=Path, default=Path("/system/framework/framework-res.apk"))
+    transmute.add_argument("--sdl-java", type=Path, required=True)
+    transmute.add_argument("--keystore", type=Path)
+    args = parser.parse_args(argv)
+
+    try:
+        if args.command == "verify":
+            result = verify_android(args.output, args.serial, quick=args.quick)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result.get("status") == "passed" else 2
+        if args.command == "report":
+            result = read_report(args.output)
+            print(f"Estado: {result.get('status', 'unknown')}")
+            print(f"APK: {result.get('apk', 'desconocido')}")
+            print(f"Dispositivo: {result.get('device', {}).get('serial', 'desconocido')}")
+            print("Comprobaciones:")
+            for name, check in result.get("checks", {}).items():
+                print(f"  - {name}: {check.get('status', 'unknown')}")
+            print("Pendiente:")
+            for item in result.get("limitations", []):
+                print(f"  - {item}")
+            if result.get("error"):
+                print(f"Error: {result['error']}")
+            return 0 if result.get("status") == "passed" else 2
+        if args.command == "transmute":
+            if not args.apk:
+                raise ValueError("Android transmute requires --apk")
+            apk = build_android(args.source, output=args.output, revision=args.revision,
+                sdl_library=args.sdl_library, sdl_include=args.sdl_include,
+                gfx_include=args.gfx_include, gfx_library=args.gfx_library, sysroot=args.sysroot,
+                android_jar=args.android_jar, framework_res=args.framework_res,
+                sdl_java=args.sdl_java, keystore=args.keystore)
+            if args.export_source:
+                if not args.sdl_source or not args.gfx_source:
+                    raise ValueError("--export-source requires --sdl-source and --gfx-source")
+                export_android_source_into(args.output, args.sdl_source, args.gfx_source)
+            print(apk)
+            return 0
+        with tempfile.TemporaryDirectory(prefix="fca-analyze-") as temp:
+            root = import_project(args.source, Path(temp) / "project", args.revision)
+            result = analyze_project(root)
+        json.dump(result, sys.stdout, indent=2, ensure_ascii=False)
+        sys.stdout.write("\n")
+        return 0
+    except (OSError, ValueError) as exc:
+        print(f"fca: {exc}", file=sys.stderr)
+        return 2

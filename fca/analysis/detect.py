@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from fca.analysis.features import collect_features
+
+_SOURCE_SUFFIXES = {".c": "C", ".h": None, ".cc": "C++", ".cpp": "C++",
+                    ".cxx": "C++", ".hh": None, ".hpp": None, ".hxx": None}
+_IMPLEMENTATION_SUFFIXES = {".c", ".cc", ".cpp", ".cxx"}
+_FEATURE_SUFFIXES = {".py", ".java", ".csproj", ".vcxproj"}
+_FEATURE_NAMES = {"build.gradle", "meson.build"}
+_HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx"}
+_MAX_FILE = 2 * 1024 * 1024
+_MAX_TOTAL = 32 * 1024 * 1024
+_CMAKE_ROOT_VARIABLES = {
+    "CMAKE_BINARY_DIR": ".",
+    "CMAKE_CURRENT_BINARY_DIR": ".",
+    "CMAKE_SOURCE_DIR": ".",
+    "CMAKE_CURRENT_SOURCE_DIR": ".",
+}
+_CMAKE_FALSE_VALUES = {"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"}
+
+
+def _code_only(text: str) -> str:
+    pattern = r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
+    return re.sub(pattern, "", text)
+
+
+def _cmake_calls(text: str):
+    text = re.sub(r"#\[=*\[[\s\S]*?\]=*\]|#[^\n]*", "", text)
+    cursor = 0
+    call = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+    while match := call.search(text, cursor):
+        start = match.end()
+        depth = 1
+        quoted = False
+        escaped = False
+        for end in range(start, len(text)):
+            char = text[end]
+            if escaped:
+                escaped = False
+            elif char == "\\" and quoted:
+                escaped = True
+            elif char == '"':
+                quoted = not quoted
+            elif not quoted and char == "(":
+                depth += 1
+            elif not quoted and char == ")":
+                depth -= 1
+                if depth == 0:
+                    yield match.group(1).lower(), text[start:end]
+                    cursor = end + 1
+                    break
+        else:
+            return
+
+
+def _words(args: str) -> list[str]:
+    return [quoted or plain for quoted, plain in re.findall(r'"([^"\n]*)"|([^\s]+)', args)]
+
+
+def _expand(word: str, variables: dict[str, str]) -> list[str]:
+    match = re.fullmatch(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", word)
+    if match:
+        value = variables.get(match.group(1))
+        return value.split() if value else []
+    return [] if "$" in word else [word]
+
+
+def _inside_root(root: Path, path: Path) -> bool:
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _cmake_path(word: str, variables: dict[str, str]) -> Path | None:
+    def expand(text: str, resolving: frozenset[str]) -> str:
+        def replace(match: re.Match) -> str:
+            name = match.group(1)
+            if name in resolving or (name not in variables and name not in _CMAKE_ROOT_VARIABLES):
+                raise ValueError("Unresolved CMake path variable")
+            value = _CMAKE_ROOT_VARIABLES.get(name, variables.get(name, ""))
+            return expand(value, resolving | {name})
+
+        expanded = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", replace, text)
+        if "$" in expanded:
+            raise ValueError("Unresolved CMake path expression")
+        return expanded
+
+    try:
+        expanded = expand(word, frozenset())
+    except ValueError:
+        return None
+    path = Path(expanded)
+    if (not expanded or "\\" in expanded or "\x00" in expanded or path.is_absolute()
+            or re.match(r"^[A-Za-z]:", expanded) or ".." in path.parts):
+        return None
+    parts = tuple(part for part in path.parts if part != ".")
+    return Path(*parts) if parts else None
+
+
+def _render_cmake_header(template: str, variables: dict[str, str], options: list[str]) -> str:
+    if "COPYONLY" in {option.upper() for option in options}:
+        return template
+
+    def define01(match: re.Match) -> str:
+        name = match.group(1)
+        value = variables.get(name, "").strip()
+        enabled = value.upper() not in _CMAKE_FALSE_VALUES and not value.upper().endswith("-NOTFOUND")
+        return f"#define {name} {1 if enabled else 0}"
+
+    rendered = re.sub(
+        r"(?m)^[ \t]*#cmakedefine01[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*(?=\r?$)",
+        define01,
+        template,
+    )
+    rendered = re.sub(r"@([A-Za-z_][A-Za-z0-9_]*)@",
+                      lambda match: variables.get(match.group(1), ""), rendered)
+    if "@ONLY" not in {option.upper() for option in options}:
+        rendered = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}",
+                          lambda match: variables.get(match.group(1), ""), rendered)
+    return rendered
+
+
+def _generated_headers(root: Path, calls: list, variables: dict[str, str]) -> dict[str, str]:
+    generated = {}
+    for command, args in calls:
+        words = _words(args)
+        if command != "configure_file" or len(words) < 2:
+            continue
+        source_name = _cmake_path(words[0], variables)
+        output_name = _cmake_path(words[1], variables)
+        if source_name is None or output_name is None or output_name.suffix.lower() not in _HEADER_SUFFIXES:
+            continue
+        source = root / source_name
+        output = root / output_name
+        if (not source.is_file() or source.stat().st_size > _MAX_FILE
+                or not _inside_root(root, source) or not _inside_root(root, output)):
+            continue
+        template = source.read_text(encoding="utf-8", errors="replace")
+        generated[output_name.as_posix()] = _render_cmake_header(template, variables, words[2:])
+    return generated
+
+
+def analyze_project(root: Path) -> dict:
+    root = Path(root)
+    if not root.is_dir():
+        raise ValueError(f"Project root is not a directory: {root}")
+
+    files = []
+    extras = []
+    total = 0
+    extra_total = 0
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or ".git" in path.relative_to(root).parts:
+            continue
+        suffix = path.suffix.lower()
+        name = path.name.lower()
+        primary = suffix in _SOURCE_SUFFIXES or name in ("cmakelists.txt", "makefile", "gnumakefile")
+        if not primary and suffix not in _FEATURE_SUFFIXES and name not in _FEATURE_NAMES:
+            continue
+        size = path.stat().st_size
+        if size > _MAX_FILE or (total if primary else extra_total) + size > _MAX_TOTAL:
+            continue
+        if primary:
+            total += size
+        else:
+            extra_total += size
+        (files if primary else extras).append((path, path.read_text(encoding="utf-8", errors="replace")))
+
+    sources = [path.relative_to(root).as_posix() for path, _ in files if path.suffix.lower() in _SOURCE_SUFFIXES]
+    languages = sorted({_SOURCE_SUFFIXES[Path(name).suffix.lower()] for name in sources
+                        if Path(name).suffix.lower() in _IMPLEMENTATION_SUFFIXES})
+    build_systems = []
+    cmake_file = next((text for path, text in files if path.name.lower() == "cmakelists.txt"), None)
+    if cmake_file is not None:
+        build_systems.append("CMake")
+    if any(path.name.lower() in ("makefile", "gnumakefile") for path, _ in files):
+        build_systems.append("Make")
+
+    variables = {}
+    targets = []
+    dependencies = set()
+    link_libraries = set()
+    glob_specs = []
+    generated_headers = {}
+    if cmake_file is not None:
+        calls = list(_cmake_calls(cmake_file))
+        for command, args in calls:
+            words = _words(args)
+            if command == "project" and words:
+                variables["PROJECT_NAME"] = words[0]
+            elif command == "set" and len(words) > 1:
+                cache_index = next((index for index, word in enumerate(words[1:], start=1)
+                                    if word.upper() == "CACHE"), len(words))
+                variables[words[0]] = " ".join(words[1:cache_index])
+            elif command == "file" and len(words) > 2 and words[0].upper() == "GLOB":
+                glob_specs.append((words[1], [word for word in words[2:] if word.upper() != "CONFIGURE_DEPENDS"]))
+            elif command == "find_package" and words:
+                dependencies.add(words[0])
+
+        for variable, patterns in glob_specs:
+            expanded = []
+            for pattern in patterns:
+                relative = Path(pattern)
+                if relative.is_absolute() or ".." in relative.parts or "$" in pattern:
+                    continue
+                expanded.extend(p.relative_to(root).as_posix() for p in root.glob(pattern)
+                                if p.is_file() and _inside_root(root, p))
+            variables[variable] = " ".join(sorted(expanded))
+
+        generated_headers = _generated_headers(root, calls, variables)
+
+        for command, args in calls:
+            words = _words(args)
+            if command in ("add_executable", "add_library") and words:
+                target = next(iter(_expand(words[0], variables)), words[0])
+                sources_for_target = []
+                for word in words[1:]:
+                    for source in _expand(word, variables):
+                        path = root / source
+                        if path.is_file() and _inside_root(root, path) and path.suffix.lower() in _SOURCE_SUFFIXES:
+                            sources_for_target.append(path.relative_to(root).as_posix())
+                targets.append({"name": target, "type": "executable" if command == "add_executable" else "library",
+                                "sources": sorted(set(sources_for_target)), "include_dirs": []})
+            elif command == "target_include_directories" and len(words) > 1:
+                target_name = next(iter(_expand(words[0], variables)), words[0])
+                target = next((item for item in targets if item["name"] == target_name), None)
+                if target:
+                    for word in words[1:]:
+                        if word.upper() in ("PRIVATE", "PUBLIC", "INTERFACE", "SYSTEM", "BEFORE"):
+                            continue
+                        for directory in _expand(word, variables):
+                            path = root / directory
+                            if path.is_dir() and _inside_root(root, path):
+                                target["include_dirs"].append(path.relative_to(root).as_posix())
+                    target["include_dirs"] = sorted(set(target["include_dirs"]))
+            elif command == "target_link_libraries" and len(words) > 1:
+                link_libraries.update(word for word in words[1:] if not word.startswith(("${", "$<"))
+                                      and word.upper() not in ("PRIVATE", "PUBLIC", "INTERFACE", "DEBUG", "RELEASE"))
+
+    all_code = "\n".join(_code_only(text) for path, text in files if path.suffix.lower() in _SOURCE_SUFFIXES)
+    sdl_api = sorted(set(re.findall(r"\b(SDL_[A-Za-z0-9_]+|SDLK_[A-Za-z0-9_]+)\b", all_code)))
+    input_keys = sorted(set(re.findall(r"\bSDLK_([A-Za-z0-9_]+)\b", all_code)))
+    if re.search(r"\bSDL_PollEvent\s*\(", all_code):
+        input = {"events": ["SDL_PollEvent"], "keys": input_keys}
+    elif sdl_api:
+        input = {"events": [], "keys": input_keys}
+    else:
+        input = {"events": [], "keys": []}
+
+    return {"schema_version": 1, "build_systems": build_systems, "languages": languages,
+            "targets": targets, "dependencies": sorted(dependencies), "link_libraries": sorted(link_libraries), "input": input,
+            "source_files": sorted(sources), "generated_headers": generated_headers,
+            "features": collect_features((path.relative_to(root).as_posix(), text) for path, text in files + extras)}

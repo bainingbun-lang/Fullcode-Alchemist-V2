@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "projects": [
+    {
+      "id": "basic-c-sdl-game",
+      "name": "Basic C SDL2 game",
+      "split": "training",
+      "url": "https://github.com/aminosbh/basic-c-sdl-game",
+      "commit": "6acf50ae4f97af8a59469ad78c8a4649f3cc23e2",
+      "language": "C",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "SDL2_gfx",
+        "CMake",
+        "C compiler"
+      ],
+      "apis_confirmed": [
+        "SDL_Init/SDL_Quit",
+        "SDL_PollEvent",
+        "SDL_KEYDOWN",
+        "SDL_RenderPresent",
+        "SDL2_gfx FPSmanager"
+      ],
+      "windows": "CMakeLists.txt configura MSVC y FindSDL2.cmake incluye el enlace con MinGW.",
+      "sources": [
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/README.md",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/CMakeLists.txt",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/LICENSE",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/src/game.c",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/cmake/sdl2/FindSDL2.cmake"
+      ],
+      "entry_and_observable": "src/main.c. Pulsar izquierda o derecha y capturar el desplazamiento de la pieza.",
+      "training_order": 1,
+      "license": "MIT (source; no assets in tree)"
+    },
+    {
+      "id": "cmakedemo",
+      "name": "CMakeDemo",
+      "split": "training",
+      "url": "https://github.com/preshing/CMakeDemo",
+      "commit": "2143a4dc748903449a171d620fa99d74b838d9aa",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "OpenGL; Windows loads opengl32.dll dynamically"
+      ],
+      "apis_confirmed": [
+        "SDL_Init(SDL_INIT_VIDEO)",
+        "SDL_GL_CreateContext",
+        "SDL_PollEvent",
+        "SDL_MOUSEBUTTONDOWN/UP",
+        "SDL_MOUSEMOTION",
+        "OpenGL shader/render functions"
+      ],
+      "windows": "README documents Visual Studio build and SDL2 layout; CMakeLists has WIN32 DLL handling.",
+      "sources": [
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/README.md",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/CMakeLists.txt",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/LICENSE",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/Main.cpp"
+      ],
+      "entry_and_observable": "Main.cpp. Mantener pulsado el botón izquierdo y arrastrar para cambiar la rotación del logotipo. Capturar el resultado.",
+      "training_order": 2,
+      "license": "Unlicense (main code) AND SGI-B-2.0 AND Zlib (Windows gl2 helper files)"
+    },
+    {
+      "id": "neverball",
+      "name": "Neverball",
+      "split": "training",
+      "url": "https://github.com/Neverball/neverball",
+      "commit": "96202ab32c92019e1112dd242ea16ae1bdb4c36a",
+      "language": "C",
+      "build": "GNU Make",
+      "dependencies": [
+        "SDL2",
+        "SDL2_ttf",
+        "OpenGL",
+        "libvorbis",
+        "libpng",
+        "libjpeg",
+        "libcurl (fetch; can disable with ENABLE_FETCH=0)",
+        "gettext/libintl (optional/platform-dependent)"
+      ],
+      "apis_confirmed": [
+        "SDL_OpenAudio/SDL_PauseAudio/SDL_CloseAudio",
+        "SDL_PollEvent",
+        "SDL_MOUSEBUTTONDOWN/UP",
+        "SDL_KEYDOWN",
+        "SDL_JOYAXISMOTION/BUTTON",
+        "SDL_GL_CreateContext",
+        "OpenGL calls"
+      ],
+      "windows": "doc/install.txt documents native MSYS2 build with make and MinGW cross-build; Makefile has PLATFORM=mingw paths.",
+      "sources": [
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/README.md",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/doc/install.txt",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/LICENSE.md",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/share/audio.c",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/ball/main.c",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/share/bg_main.c"
+      ],
+      "entry_and_observable": "ball/main.c. Abrir un nivel, desplazar la bola, recoger una moneda y capturar el cambio del marcador.",
+      "training_order": 3,
+      "license": "GPL-2.0-or-later (main code); GPLv3 (share/ease.c); MIT (share/miniz.[ch]); fonts/assets carry exceptions itemized in LICENSE.md and doc/legal; Octocat design used by permission"
+    },
+    {
+      "id": "pixeltetris",
+      "name": "Pixeltetris",
+      "split": "reserved",
+      "url": "https://github.com/mvlassis/pixeltetris",
+      "commit": "74aa12f7b245998aa05dc546277f781c1e0e6a7e",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "SDL2_image",
+        "SDL2_ttf",
+        "CMake"
+      ],
+      "apis_confirmed": [
+        "SDL_PollEvent/SDL_KEYDOWN",
+        "SDL_CreateWindow",
+        "SDL_CreateRenderer",
+        "IMG_Init/IMG_Load",
+        "TTF_Init/TTF_OpenFont"
+      ],
+      "windows": "README documents Visual Studio and Visual C++ SDL2, SDL_image, SDL_ttf development libraries; CMakeLists uses WIN32 target.",
+      "sources": [
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/README.md",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/CMakeLists.txt",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/LICENSE",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/assets/OFL.txt",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/src/inputmanager.cpp"
+      ],
+      "entry_and_observable": "src/main.cpp. Iniciar una partida, mover o girar una pieza y capturar su nueva posición.",
+      "license": "MIT (source; creator says sprites are self-created but sprite license not explicit); OFL-1.1 (Munro fonts); CMake find modules have separate copyright/license text"
+    }
+  ]
+}
