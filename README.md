@@ -58,7 +58,7 @@ python -m fca transmute ./juego --target android-arm64 --apk --output ./salida \
 | `--orientation` | Fija la orientación de la pantalla |
 | `--ignore-unmapped-keys` | No falla si el código usa teclas sin botón táctil |
 
-Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones.
+Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones. `--source-file` elige las fuentes a mano cuando no hay un Makefile o CMake que se pueda leer. `--win32-shim` activa la [capa Win32](docs/capa-win32.md), que está en desarrollo.
 
 ## Compilar un proyecto de Windows
 
@@ -69,7 +69,7 @@ python -m fca winbuild ./proyecto --output ./salida --source-file src/main.cpp -
 python -m fca winbuild ./proyecto --output ./salida --program juego --make-var MODO=release
 ```
 
-Enlaza de forma estática, así que el `.exe` no necesita bibliotecas de MinGW. Elige el subsistema gráfico si el código define `WinMain`, y añade las bibliotecas de Windows habituales y las de DirectX que detecta en las cabeceras. `--arch arm64` genera un ejecutable de Windows ARM64. Si no se indica `--source-file`, FCA lee el Makefile o CMakeLists para encontrar el programa.
+Lee también `add_subdirectory` de CMake y los proyectos `.vcxproj`. Traduce `CharacterSet`, los `#pragma comment(lib, ...)` y las cabeceras que solo difieren en mayúsculas (`Shellapi.h`), y da `min` y `max` al código C++. No sirve para código que dependa de MSVC (ATL, C++/CLI, extensiones de su biblioteca estándar). Enlaza de forma estática, así que el `.exe` no necesita bibliotecas de MinGW. Elige el subsistema gráfico si el código define `WinMain`, y añade las bibliotecas de Windows habituales y las de DirectX que detecta en las cabeceras. `--arch arm64` genera un ejecutable de Windows ARM64. Si no se indica `--source-file`, FCA lee el Makefile o CMakeLists para encontrar el programa.
 
 ## Comprobar en un dispositivo
 
