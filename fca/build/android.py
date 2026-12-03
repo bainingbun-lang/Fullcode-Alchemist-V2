@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fca.analysis.detect import analyze_project
 from fca.analysis.importer import import_project
+from fca.rules.bionic_macros import compat_header
 from fca.rules.shader_literals import adapt_shader_literals
 from fca.rules.permissions import infer_permissions, manifest_permissions_xml
 
@@ -119,6 +120,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
             raise ValueError(f"Generated header escapes the build directory: {name!r}")
         header.parent.mkdir(parents=True, exist_ok=True)
         header.write_text(content)
+    compat = generated / "fca_compat.h"
+    compat.write_text(compat_header())
     adapted = {}
     for relative in report["source_files"]:
         path = root / relative
@@ -138,7 +141,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         is_cxx = Path(relative).suffix.lower() in _CXX_SUFFIXES
         compiler = ["ccache", str(cxx if is_cxx else cc)] if shutil.which("ccache") else [str(cxx if is_cxx else cc)]
         command = [*compiler, f"--target={abi}", f"--sysroot={sysroot}", "-std=c++17" if is_cxx else "-std=c17",
-                   "-fPIC", "-O2", "-Wall", "-Wextra", *(f"-D{name}" for name in defines)]
+                   "-fPIC", "-O2", "-Wall", "-Wextra", "-include", str(compat), *(f"-D{name}" for name in defines)]
         command.extend(f"-I{path}" for path in include_dirs)
         command.extend(("-c", str(root / relative), "-o", str(obj)))
         run(f"compile-{index:03}", command)

@@ -121,6 +121,8 @@ def main():
             raise SystemExit(f"generated header escapes the build directory: {name}")
         header.parent.mkdir(parents=True, exist_ok=True)
         header.write_text(content)
+    compat = generated / "fca_compat.h"
+    compat.write_text("#include <limits.h>\n#undef PASS_MAX\n")
     cxx = str(bin_dir / "clang++")
     cxx_suffixes = {".cc", ".cpp", ".cxx"}
     uses_cxx = any(pathlib.Path(rel).suffix.lower() in cxx_suffixes for rel in target["sources"])
@@ -130,7 +132,7 @@ def main():
         obj = work / f"game-{i}.o"
         is_cxx = pathlib.Path(rel).suffix.lower() in cxx_suffixes
         cmd = [cxx if is_cxx else cc, "--target=aarch64-linux-android24", f"--sysroot={sysroot}",
-               "-std=c++17" if is_cxx else "-std=c17", "-fPIC", "-O2", "-Wall", "-Wextra"]
+               "-std=c++17" if is_cxx else "-std=c17", "-fPIC", "-O2", "-Wall", "-Wextra", "-include", str(compat)]
         cmd += [f"-I{x}" for x in include_dirs] + ["-c", str(root / "project" / rel), "-o", str(obj)]
         if shutil.which("ccache"):
             cmd.insert(0, "ccache")
