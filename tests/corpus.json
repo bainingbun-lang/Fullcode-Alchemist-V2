@@ -237,7 +237,13 @@
       ],
       "entry_and_observable": "Por definir al compilar: mover la pala y capturar la partida.",
       "training_order": 7,
-      "license": "MIT"
+      "license": "MIT",
+      "baseline": {
+        "date": "2026-12-03",
+        "result": "falla",
+        "detail": "winbuild no detecta ningún programa en el Makefile. Primera y única pasada, sin leer su código ni ajustar nada contra él."
+      },
+      "windows_build": "falla (línea base)"
     },
     {
       "id": "waraction",
