@@ -150,6 +150,9 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                                            sdl_include.parent.parent / "include-config-release/SDL2"))
     compat = generated / "fca_compat.h"
     compat.write_text(compat_header())
+    stdio_source = generated / "fca_stdio_log.c"
+    stdio_source.write_text(_stdio_log_source())
+    extra_sources = (*extra_sources, stdio_source)
     if assets_cwd is not None:
         cwd_source = generated / "fca_assets_cwd.c"
         cwd_source.write_text(_assets_cwd_source(assets_env, assets_cwd))
@@ -411,6 +414,59 @@ public class FcaLauncherActivity extends Activity {
 
     private static void write(File file, String text) throws IOException {
         try (OutputStream out = new FileOutputStream(file)) { out.write(text.getBytes()); }
+    }
+}
+"""
+
+
+def _stdio_log_source() -> str:
+    return """#include <android/log.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+static int fca_pipe[2];
+
+static void *fca_stdio_reader(void *unused)
+{
+    char buffer[1024];
+    size_t used = 0;
+    ssize_t count;
+    (void)unused;
+    while ((count = read(fca_pipe[0], buffer + used, sizeof buffer - used - 1)) > 0) {
+        char *start = buffer;
+        char *end;
+        used += (size_t)count;
+        buffer[used] = 0;
+        while ((end = memchr(start, '\\n', (size_t)(buffer + used - start))) != NULL) {
+            *end = 0;
+            __android_log_write(ANDROID_LOG_INFO, "fca-stdio", start);
+            start = end + 1;
+        }
+        used = (size_t)(buffer + used - start);
+        memmove(buffer, start, used);
+        if (used >= sizeof buffer - 1) {
+            buffer[used] = 0;
+            __android_log_write(ANDROID_LOG_INFO, "fca-stdio", buffer);
+            used = 0;
+        }
+    }
+    return NULL;
+}
+
+__attribute__((constructor)) static void fca_stdio_to_log(void)
+{
+    pthread_t thread;
+    if (pipe(fca_pipe) != 0) {
+        return;
+    }
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
+    dup2(fca_pipe[1], 1);
+    dup2(fca_pipe[1], 2);
+    if (pthread_create(&thread, NULL, fca_stdio_reader, NULL) == 0) {
+        pthread_detach(thread);
     }
 }
 """
