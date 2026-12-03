@@ -20,7 +20,7 @@ _TOKEN = re.compile(
     re.VERBOSE,
 )
 _SEPARATORS = re.compile(
-    r"(?:\s+|//[^\r\n]*(?:\r\n|\r|\n|$)|/\*[\s\S]*?\*/)*"
+    r"(?:\s|//[^\r\n]*(?:\r\n|\r|\n|$)|/\*[\s\S]*?\*/)*"
 )
 _ASSIGNMENT_NAME = re.compile(
     r"(?P<name>[A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)?=\s*\Z"

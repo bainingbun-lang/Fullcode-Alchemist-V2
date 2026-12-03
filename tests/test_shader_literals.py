@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from fca.analysis.shader_extract import extract_shaders
@@ -68,6 +69,13 @@ class AdaptShaderLiteralsTests(unittest.TestCase):
     def test_source_without_shaders(self):
         self.assertEqual(adapt_shader_literals("int main(void) { return 0; }\n"), ("int main(void) { return 0; }\n", 0))
         self.assertEqual(adapt_shader_literals(""), ("", 0))
+
+
+    def test_long_whitespace_between_literals_does_not_hang(self):
+        source = 'puts("a")' + " " * 60 + ';\nputs("b")' + "\n" * 40 + "    ;\n"
+        started = time.monotonic()
+        self.assertEqual(adapt_shader_literals(source), (source, 0))
+        self.assertLess(time.monotonic() - started, 2)
 
 
 if __name__ == "__main__":
