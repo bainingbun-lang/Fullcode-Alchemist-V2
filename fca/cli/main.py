@@ -12,6 +12,16 @@ from fca.build.android import build_android, export_android_source_into
 from fca.verify.android import read_report, verify_android
 
 
+
+def _make_vars(items: list[str]) -> dict[str, str]:
+    values = {}
+    for item in items:
+        name, separator, value = item.partition("=")
+        if not name or not separator:
+            raise ValueError(f"--make-var needs NAME=VALUE: {item!r}")
+        values[name] = value
+    return values
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="fca")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -48,6 +58,9 @@ def main(argv=None) -> int:
     transmute.add_argument("--define", action="append", default=[], help="preprocessor definition NAME or NAME=VALUE")
     transmute.add_argument("--assets-dir", type=Path, help="data folder bundled in the APK")
     transmute.add_argument("--assets-env", help="environment variable that receives the data folder path")
+    transmute.add_argument("--make-var", action="append", default=[], help="Makefile variable NAME=VALUE, as on the make command line")
+    transmute.add_argument("--program", help="executable to build when the project defines several")
+    transmute.add_argument("--orientation", help="screen orientation for the app")
     transmute.add_argument("--ignore-unmapped-keys", action="store_true", help="build even if the code uses keys without a touch control")
     args = parser.parse_args(argv)
 
@@ -80,9 +93,11 @@ def main(argv=None) -> int:
                 sdl_java=args.sdl_java, keystore=args.keystore,
                 extra_includes=tuple(args.include_dir), extra_lib_dirs=tuple(args.lib_dir),
                 extra_libs=tuple(args.lib), defines=tuple(args.define), assets_dir=args.assets_dir,
-                assets_env=args.assets_env, ignore_unmapped_keys=args.ignore_unmapped_keys)
+                assets_env=args.assets_env, ignore_unmapped_keys=args.ignore_unmapped_keys,
+                make_vars=_make_vars(args.make_var), program=args.program,
+                orientation=args.orientation)
             if args.export_source:
-                if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir:
+                if args.include_dir or args.lib_dir or args.lib or args.define or args.assets_dir or args.make_var or args.program:
                     raise ValueError("--export-source does not support extra libraries, defines or data yet")
                 if not args.sdl_source or not args.gfx_source:
                     raise ValueError("--export-source requires --sdl-source and --gfx-source")

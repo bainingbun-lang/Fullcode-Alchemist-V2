@@ -44,7 +44,7 @@ class AndroidProfileGateTests(unittest.TestCase):
 
     def test_project_without_c_or_cxx_sources_is_rejected(self):
         message = attempt({"CMakeLists.txt": cmake("missing.cpp")})
-        self.assertIn("one CMake project written in C or C++", message)
+        self.assertIn("project written in C or C++", message)
 
 
 if __name__ == "__main__":

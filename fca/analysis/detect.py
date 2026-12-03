@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from fca.analysis.features import collect_features
+from fca.analysis.make_project import analyze_make_project
 
 _SOURCE_SUFFIXES = {".c": "C", ".h": None, ".cc": "C++", ".cpp": "C++",
                     ".cxx": "C++", ".hh": None, ".hpp": None, ".hxx": None}
@@ -145,7 +146,7 @@ def _generated_headers(root: Path, calls: list, variables: dict[str, str]) -> di
     return generated
 
 
-def analyze_project(root: Path) -> dict:
+def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict:
     root = Path(root)
     if not root.is_dir():
         raise ValueError(f"Project root is not a directory: {root}")
@@ -241,6 +242,16 @@ def analyze_project(root: Path) -> dict:
             elif command == "target_link_libraries" and len(words) > 1:
                 link_libraries.update(word for word in words[1:] if not word.startswith(("${", "$<"))
                                       and word.upper() not in ("PRIVATE", "PUBLIC", "INTERFACE", "DEBUG", "RELEASE"))
+
+    makefile = next((text for path, text in files if path.parent == root and path.name.lower() in ("makefile", "gnumakefile")), None)
+    if cmake_file is None and makefile is not None:
+        known = {path.relative_to(root).as_posix() for path, _ in files}
+        made = analyze_make_project(makefile, known, make_vars)
+        for item in made["targets"]:
+            item["include_dirs"] = sorted({name for name in item["include_dirs"]
+                                           if (root / name).is_dir() and _inside_root(root, root / name)})
+            targets.append(item)
+        link_libraries.update(made["link_libraries"])
 
     all_code = "\n".join(_code_only(text) for path, text in files if path.suffix.lower() in _SOURCE_SUFFIXES)
     sdl_api = sorted(set(re.findall(r"\b(SDL_[A-Za-z0-9_]+|SDLK_[A-Za-z0-9_]+)\b", all_code)))

@@ -16,6 +16,7 @@ from fca.rules.shader_literals import adapt_shader_literals
 from fca.rules.permissions import infer_permissions, manifest_permissions_xml
 
 _CXX_SUFFIXES = {".cc", ".cpp", ".cxx"}
+_ORIENTATIONS = {"unspecified", "landscape", "portrait", "sensorLandscape", "sensorPortrait"}
 
 
 def manifest_options(report: dict) -> tuple[str, str]:
@@ -37,7 +38,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   extra_includes: tuple[Path, ...] = (), extra_lib_dirs: tuple[Path, ...] = (),
                   extra_libs: tuple[str, ...] = (), defines: tuple[str, ...] = (),
                   assets_dir: Path | None = None, assets_env: str | None = None,
-                  ignore_unmapped_keys: bool = False) -> Path:
+                  ignore_unmapped_keys: bool = False, make_vars: dict[str, str] | None = None,
+                  program: str | None = None, orientation: str | None = None) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -51,9 +53,9 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         imported = import_project(workspace, Path(temp) / "project", revision)
         root = source / "project"
         shutil.copytree(imported, root)
-    report = analyze_project(root)
-    if report["build_systems"] != ["CMake"] or not report["languages"] or not set(report["languages"]) <= {"C", "C++"}:
-        raise ValueError("Android profile supports one CMake project written in C or C++")
+    report = analyze_project(root, make_vars)
+    if report["build_systems"] not in (["CMake"], ["Make"]) or not report["languages"] or not set(report["languages"]) <= {"C", "C++"}:
+        raise ValueError("Android profile supports one CMake or Make project written in C or C++")
     supported = {"LEFT", "RIGHT", "ESCAPE"}
     keys = set(report["input"]["keys"])
     ignored_keys = sorted(keys - supported)
@@ -69,10 +71,16 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     for name in defines:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(=.*)?", name):
             raise ValueError(f"Invalid define: {name!r}")
-    targets = [item for item in report["targets"] if item["type"] == "executable"]
-    if len(targets) != 1 or not targets[0]["sources"]:
-        raise ValueError("Android profile requires exactly one CMake executable with listed C or C++ sources")
+    targets = [item for item in report["targets"] if item["type"] == "executable" and item["sources"]]
+    if program:
+        targets = [item for item in targets if item["name"] == program]
+    if len(targets) != 1:
+        names = ", ".join(sorted(item["name"] for item in targets)) or "none"
+        raise ValueError(f"Android profile requires exactly one executable with listed C or C++ sources (choose with --program): {names}")
     target = targets[0]
+    defines = (*target.get("defines", ()), *defines)
+    if orientation is not None and orientation not in _ORIENTATIONS:
+        raise ValueError(f"Invalid orientation: {orientation!r}")
     if not _safe_target_name(target["name"]):
         raise ValueError(f"Unsafe CMake target name: {target['name']!r}")
     if any(Path(name).suffix.lower() not in _CXX_SUFFIXES | {".c"} for name in target["sources"]):
@@ -174,7 +182,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                *map(str, classes.rglob("*.class"))])
 
     manifest = build / "AndroidManifest.xml"
-    permissions_xml, orientation = manifest_options(report)
+    permissions_xml, detected_orientation = manifest_options(report)
+    orientation = orientation or detected_orientation
     manifest.write_text(_manifest_xml(package, target["name"], permissions_xml, orientation, bool(assets_dir)))
     unsigned = build / "unsigned.apk"
     run("aapt2", ["aapt2", "link", "-o", str(unsigned), "--manifest", str(manifest),
