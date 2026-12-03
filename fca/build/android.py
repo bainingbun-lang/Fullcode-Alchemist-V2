@@ -41,7 +41,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   assets_dir: Path | None = None, assets_env: str | None = None,
                   ignore_unmapped_keys: bool = False, make_vars: dict[str, str] | None = None,
                   program: str | None = None, orientation: str | None = None,
-                  extra_sources: tuple[Path, ...] = ()) -> Path:
+                  extra_sources: tuple[Path, ...] = (), sources: tuple[str, ...] = (),
+                  win32_shim: Path | None = None) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -56,7 +57,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         root = source / "project"
         shutil.copytree(imported, root)
     report = analyze_project(root, make_vars)
-    if report["build_systems"] not in (["CMake"], ["Make"]) or not report["languages"] or not set(report["languages"]) <= {"C", "C++"}:
+    if (not sources and report["build_systems"] not in (["CMake"], ["Make"])) or not report["languages"] or not set(report["languages"]) <= {"C", "C++"}:
         raise ValueError("Android profile supports one CMake or Make project written in C or C++")
     supported = {"LEFT", "RIGHT", "ESCAPE"}
     keys = set(report["input"]["keys"])
@@ -74,7 +75,14 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(=.*)?", name):
             raise ValueError(f"Invalid define: {name!r}")
     targets = [item for item in report["targets"] if item["type"] == "executable" and item["sources"]]
-    if program:
+    if sources:
+        for relative in sources:
+            path = (root / relative).resolve()
+            if root.resolve() not in path.parents or not path.is_file() or path.suffix.lower() not in _CXX_SUFFIXES | {".c"}:
+                raise ValueError(f"Source must be an existing C or C++ file inside the project: {relative}")
+        targets = [{"name": program or Path(sources[0]).stem, "type": "executable", "sources": list(sources),
+                    "include_dirs": [], "defines": []}]
+    elif program:
         targets = [item for item in targets if item["name"] == program]
     if len(targets) != 1:
         names = ", ".join(sorted(item["name"] for item in targets)) or "none"
@@ -83,6 +91,14 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     for extra in extra_sources:
         if not Path(extra).is_file() or Path(extra).suffix.lower() not in _CXX_SUFFIXES | {".c"}:
             raise ValueError(f"Extra source must be an existing C or C++ file: {extra}")
+    if win32_shim:
+        shim = Path(win32_shim).resolve()
+        shim_sources = sorted((shim / "src").glob("*.cpp"))
+        if not (shim / "include/windows.h").is_file() or not shim_sources:
+            raise ValueError(f"Win32 compatibility layer not found in {shim}")
+        extra_includes = (*extra_includes, shim / "include")
+        extra_sources = (*extra_sources, *shim_sources)
+        defines = (*defines, "_WIN32", "WIN32")
     defines = (*target.get("defines", ()), *defines)
     if orientation is not None and orientation not in _ORIENTATIONS:
         raise ValueError(f"Invalid orientation: {orientation!r}")
