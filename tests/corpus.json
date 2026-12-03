@@ -136,6 +136,147 @@
       ],
       "entry_and_observable": "src/main.cpp. Iniciar una partida, mover o girar una pieza y capturar su nueva posición.",
       "license": "MIT (source; creator says sprites are self-created but sprite license not explicit); OFL-1.1 (Munro fonts); CMake find modules have separate copyright/license text"
+    },
+    {
+      "id": "gamelib",
+      "name": "GameLib",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/skywind3000/GameLib",
+      "commit": "c0237529c58dc966dd40d0d497f6015f772512e2",
+      "language": "C++",
+      "build": "Make",
+      "dependencies": [
+        "Win32 GDI (sin SDL, DirectX ni OpenGL)"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "PeekMessage/DispatchMessage",
+        "audio",
+        "mouse input",
+        "threads",
+        "timers"
+      ],
+      "windows": "Biblioteca de un solo encabezado que abre la ventana con la API de Windows. Se construye con Makefile.",
+      "sources": [
+        "https://github.com/skywind3000/GameLib/tree/c0237529c58dc966dd40d0d497f6015f772512e2"
+      ],
+      "entry_and_observable": "Por definir al compilar: elegir un demo con ventana y capturar el resultado.",
+      "training_order": 4,
+      "license": "MIT"
+    },
+    {
+      "id": "gdi-3d-renderer",
+      "name": "GDI 3D Renderer",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/thenanisore/gdi-3d-renderer",
+      "commit": "84ec089a08a36888374fb30bd4d6429c4694882e",
+      "language": "C++",
+      "build": "MSBuild (.sln y .vcxproj)",
+      "dependencies": [
+        "Win32 GDI"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "WinMain",
+        "vcxproj"
+      ],
+      "windows": "Renderizador 3D por software que dibuja con GDI. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/thenanisore/gdi-3d-renderer/tree/84ec089a08a36888374fb30bd4d6429c4694882e"
+      ],
+      "entry_and_observable": "Por definir al compilar: capturar la ventana con el modelo en 3D.",
+      "training_order": 5,
+      "license": "MIT"
+    },
+    {
+      "id": "d3d-9211",
+      "name": "Direct3D 9 a 11",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/daktronics/d3d-9211",
+      "commit": "8b7d5c409f5f4389bfa904040acec3deee955ab9",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "Direct3D 9",
+        "Direct3D 11",
+        "DXGI"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "GetMessage/DispatchMessage",
+        "D3D11CreateDevice",
+        "d3d9.h",
+        "d3d11.h",
+        "d3dcompiler.h"
+      ],
+      "windows": "Demo que comparte superficies entre Direct3D 9 y 11. Se construye con CMake.",
+      "sources": [
+        "https://github.com/daktronics/d3d-9211/tree/8b7d5c409f5f4389bfa904040acec3deee955ab9"
+      ],
+      "entry_and_observable": "Por definir al compilar: capturar la ventana con la imagen compartida.",
+      "training_order": 6,
+      "license": "MIT"
+    },
+    {
+      "id": "pongd2d",
+      "name": "Pong con Direct2D",
+      "split": "reserved",
+      "wave": 2,
+      "url": "https://github.com/makuke1234/PongD2D",
+      "commit": "e99e7c6db57eea9b2e966691f4d0c7bacaee487c",
+      "language": "C/C++",
+      "build": "Make",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "windows input",
+        "threads",
+        "timers"
+      ],
+      "windows": "Pong en C con envoltorios de Direct2D en C++. Se construye con Makefile.",
+      "sources": [
+        "https://github.com/makuke1234/PongD2D/tree/e99e7c6db57eea9b2e966691f4d0c7bacaee487c"
+      ],
+      "entry_and_observable": "Por definir al compilar: mover la pala y capturar la partida.",
+      "training_order": 7,
+      "license": "MIT"
+    },
+    {
+      "id": "waraction",
+      "name": "WarAction (Sudden Strike Gold)",
+      "split": "stretch",
+      "wave": 2,
+      "url": "https://github.com/americusmaximus/WarAction",
+      "commit": "71ff22fb18389f520fc81de7a08f179965c54589",
+      "language": "C++",
+      "build": "MSBuild (.sln y 15 .vcxproj)",
+      "dependencies": [
+        "Win32",
+        "DirectDraw"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "WinMain",
+        "registry",
+        "threads",
+        "timers",
+        "audio"
+      ],
+      "windows": "Juego comercial reconstruido a partir del original. Reto grande de fin de oleada: 360 archivos de código y 15 proyectos.",
+      "sources": [
+        "https://github.com/americusmaximus/WarAction/tree/71ff22fb18389f520fc81de7a08f179965c54589"
+      ],
+      "entry_and_observable": "Por definir: necesita los datos del juego original.",
+      "training_order": 8,
+      "license": "MIT"
     }
   ]
 }
