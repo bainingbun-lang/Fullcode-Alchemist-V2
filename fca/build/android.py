@@ -42,7 +42,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                   ignore_unmapped_keys: bool = False, make_vars: dict[str, str] | None = None,
                   program: str | None = None, orientation: str | None = None,
                   extra_sources: tuple[Path, ...] = (), sources: tuple[str, ...] = (),
-                  win32_shim: Path | None = None, assets_as: str | None = None, assets_cwd: bool = False) -> Path:
+                  win32_shim: Path | None = None, assets_as: str | None = None, assets_cwd: str | None = None) -> Path:
     workspace = Path(workspace).resolve()
     output = Path(output).resolve()
     if output == workspace or workspace in output.parents:
@@ -73,6 +73,8 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
         raise ValueError(f"Assets directory does not exist: {assets_dir}")
     if (assets_as or assets_cwd) and not assets_dir:
         raise ValueError("--assets-as and --assets-cwd need --assets-dir")
+    if assets_cwd is not None and assets_cwd != "." and not re.fullmatch(r"[A-Za-z0-9_-]+", assets_cwd):
+        raise ValueError(f"Invalid working folder name: {assets_cwd!r}")
     if assets_as and not re.fullmatch(r"[A-Za-z0-9_.-]+", assets_as):
         raise ValueError(f"Invalid assets folder name: {assets_as!r}")
     for name in defines:
@@ -148,9 +150,9 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                                            sdl_include.parent.parent / "include-config-release/SDL2"))
     compat = generated / "fca_compat.h"
     compat.write_text(compat_header())
-    if assets_cwd:
+    if assets_cwd is not None:
         cwd_source = generated / "fca_assets_cwd.c"
-        cwd_source.write_text(_assets_cwd_source(assets_env))
+        cwd_source.write_text(_assets_cwd_source(assets_env, assets_cwd))
         extra_sources = (*extra_sources, cwd_source)
     adapted = {}
     for relative in report["source_files"]:
@@ -426,12 +428,20 @@ def _sdl_header_alias(target: Path, directories) -> None:
                 link.symlink_to(header.resolve())
 
 
-def _assets_cwd_source(env_name: str) -> str:
+def _assets_cwd_source(env_name: str, subfolder: str = ".") -> str:
+    enter = ""
+    if subfolder != ".":
+        enter = (
+            f'        char path[4096];\n        snprintf(path, sizeof path, "%s/{subfolder}", folder);\n'
+            "        mkdir(path, 0777);\n        chdir(path);\n"
+        )
+    else:
+        enter = "        chdir(folder);\n"
     return (
-        "#include <stdlib.h>\n#include <unistd.h>\n"
+        "#include <stdio.h>\n#include <stdlib.h>\n#include <sys/stat.h>\n#include <unistd.h>\n"
         "__attribute__((constructor)) static void fca_assets_chdir(void)\n{\n"
         f'    const char *folder = getenv("{env_name}");\n'
-        "    if (folder && *folder) {\n        chdir(folder);\n    }\n}\n"
+        "    if (folder && *folder) {\n" + enter + "    }\n}\n"
     )
 
 

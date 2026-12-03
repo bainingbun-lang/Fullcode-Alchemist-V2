@@ -81,7 +81,7 @@ def main(argv=None) -> int:
     transmute.add_argument("--define", action="append", default=[], help="preprocessor definition NAME or NAME=VALUE")
     transmute.add_argument("--assets-dir", type=Path, help="data folder bundled in the APK")
     transmute.add_argument("--assets-as", help="folder name that receives the data inside the data folder")
-    transmute.add_argument("--assets-cwd", action="store_true", help="start the game with the data folder as working directory")
+    transmute.add_argument("--assets-cwd", nargs="?", const=".", help="start the game inside the data folder, or inside this subfolder of it (created if missing)")
     transmute.add_argument("--assets-env", help="environment variable that receives the data folder path")
     transmute.add_argument("--make-var", action="append", default=[], help="Makefile variable NAME=VALUE, as on the make command line")
     transmute.add_argument("--extra-source", type=Path, action="append", default=[], help="extra C or C++ file compiled with the project")

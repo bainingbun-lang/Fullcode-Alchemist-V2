@@ -62,9 +62,27 @@ class AssetsCwdTests(unittest.TestCase):
         self.assertIn('getenv("GAME_DATA")', source)
         self.assertIn("chdir(folder)", source)
 
+    def test_a_subfolder_is_created_before_entering_it(self):
+        source = _assets_cwd_source("GAME_DATA", "bin")
+        self.assertIn('"%s/bin"', source)
+        self.assertLess(source.index("mkdir(path"), source.index("chdir(path)"))
+        self.assertNotIn("chdir(folder)", source)
+
+    def test_the_default_enters_the_data_folder_itself(self):
+        source = _assets_cwd_source("GAME_DATA")
+        self.assertIn("chdir(folder)", source)
+        self.assertNotIn("mkdir", source)
+
+    def test_working_folder_name_is_validated(self):
+        from pathlib import Path
+        files = {"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { return 0; }\n"}
+        for name in ("../x", "a/b", "a b"):
+            message = attempt(files, assets_dir=Path("/tmp"), assets_env="DATA", assets_cwd=name)
+            self.assertIn("Invalid working folder name", message)
+
     def test_options_need_a_data_folder(self):
         files = {"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { return 0; }\n"}
-        self.assertIn("need --assets-dir", attempt(files, assets_cwd=True))
+        self.assertIn("need --assets-dir", attempt(files, assets_cwd="."))
         self.assertIn("need --assets-dir", attempt(files, assets_as="assets"))
 
     def test_folder_name_is_validated(self):
