@@ -1,10 +1,10 @@
 # FullCode Alchemist
 
-Genera una APK de Android ARM64 a partir del código fuente de un proyecto de escritorio. Trabaja sobre una copia del proyecto y se ejecuta desde Termux. Por ahora acepta ejecutables en C y C++ con CMake, SDL2, SDL2_gfx y OpenGL ES 2.
+Genera una APK de Android ARM64 a partir del código fuente de un proyecto de escritorio. Trabaja sobre una copia del proyecto y se ejecuta desde Termux. Por ahora acepta ejecutables en C y C++ construidos con CMake o con Makefile, que usen SDL2 y OpenGL ES.
 
 ![Basic C SDL2 Game en Android con los botones táctiles](docs/media/controles-android.gif)
 
-Basic C SDL2 Game usa las flechas izquierda y derecha y Escape. FCA detecta esas teclas y crea tres botones táctiles. En la prueba la pieza avanza una columna con el botón derecho, vuelve con el izquierdo y Escape cierra el juego. CMakeDemo, un demo en C++ con OpenGL, también arranca y dibuja su logotipo en 3D. No usa teclas, así que no lleva botones.
+Basic C SDL2 Game usa las flechas izquierda y derecha y Escape. FCA detecta esas teclas y crea tres botones táctiles. En la prueba la pieza avanza una columna con el botón derecho, vuelve con el izquierdo y Escape cierra el juego. CMakeDemo, un demo en C++ con OpenGL, también arranca y dibuja su logotipo en 3D. CMakeDemo no usa teclas, así que no lleva botones. Neverball se construye con Makefile, trae 300 MB de datos y también funciona en un teléfono: se maneja con el toque y recibe los botones de las flechas y de Escape.
 
 ## Analizar un proyecto
 
@@ -33,6 +33,32 @@ python -m fca transmute ./mi-proyecto --target android-arm64 --apk \
 Con `--export-source`, `salida/source/` incluye el código del juego, el de SDL, la actividad Android, las licencias y un `build.py` para recompilar en otra máquina.
 
 En C++ enlaza `libc++_shared`. Los shaders de fragmentos que están como cadenas en el código reciben `precision highp float;` si les falta, y las cabeceras que CMake genera con `configure_file` se escriben antes de compilar. El manifiesto pide `INTERNET` si el código usa red y `RECORD_AUDIO` si captura audio. Fija la orientación cuando todas las ventanas con tamaño literal coinciden.
+
+## Proyectos con Makefile, bibliotecas y datos
+
+Para un proyecto con Makefile, FCA lee las variables, los objetos, las banderas `-D` y `-I` y las bibliotecas, y resuelve cada objeto a su fuente. Si el Makefile define varios programas hay que elegir uno. Las variables que en `make` irían en la línea de comandos se pasan con `--make-var`.
+
+```sh
+python -m fca transmute ./juego --target android-arm64 --apk --output ./salida \
+  [rutas de SDL2 como arriba] \
+  --make-var ENABLE_OPENGLES=1 --program juego \
+  --include-dir "$LIBS/include" --lib-dir "$LIBS/lib" --lib=-lpng16 --lib=-lz \
+  --assets-dir ./juego/data --assets-env JUEGO_DATA \
+  --extra-source ./adaptacion.c --orientation sensorLandscape --ignore-unmapped-keys
+```
+
+| Opción | Para qué |
+| --- | --- |
+| `--make-var NOMBRE=VALOR` | Impone una variable del Makefile, como en la línea de comandos de `make` |
+| `--program` | Elige el ejecutable cuando hay varios |
+| `--include-dir`, `--lib-dir`, `--lib` | Cabeceras y bibliotecas compiladas para Android, en el orden de enlace |
+| `--define` | Añade una definición `NOMBRE` o `NOMBRE=VALOR` |
+| `--assets-dir`, `--assets-env` | Mete una carpeta de datos en la APK. Al primer arranque se copia al almacenamiento de la app y su ruta se guarda en la variable de entorno indicada |
+| `--extra-source` | Compila un archivo C o C++ de adaptación junto al proyecto |
+| `--orientation` | Fija la orientación de la pantalla |
+| `--ignore-unmapped-keys` | No falla si el código usa teclas sin botón táctil |
+
+Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones.
 
 ## Comprobar en un dispositivo
 

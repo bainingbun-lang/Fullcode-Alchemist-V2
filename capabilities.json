@@ -7,7 +7,7 @@
     "pendiente",
     "no soportado"
   ],
-  "notes": "Los estados parciales cubren los proyectos verificados: un juego en C con SDL2 y un demo en C++ con OpenGL ES 2.",
+  "notes": "Los estados parciales cubren los proyectos verificados: un juego en C con SDL2, un demo en C++ con OpenGL ES 2 y Neverball, construido con Makefile y OpenGL ES 1.",
   "capabilities": [
     {
       "category": "language",
@@ -160,7 +160,8 @@
       "name": "OpenGL ES",
       "status": "parcial",
       "projects": [
-        "cmakedemo"
+        "cmakedemo",
+        "neverball"
       ],
       "date": "2026-12-03"
     },
@@ -415,9 +416,11 @@
     {
       "category": "build_system",
       "name": "Make",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "neverball"
+      ],
+      "date": "2026-12-03"
     },
     {
       "category": "build_system",

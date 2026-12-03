@@ -32,7 +32,8 @@
       ],
       "entry_and_observable": "src/main.c. Pulsar izquierda o derecha y capturar el desplazamiento de la pieza.",
       "training_order": 1,
-      "license": "MIT (source; no assets in tree)"
+      "license": "MIT (source; no assets in tree)",
+      "android": "verificado"
     },
     {
       "id": "cmakedemo",
@@ -63,7 +64,8 @@
       ],
       "entry_and_observable": "Main.cpp. Mantener pulsado el botón izquierdo y arrastrar para cambiar la rotación del logotipo. Capturar el resultado.",
       "training_order": 2,
-      "license": "Unlicense (main code) AND SGI-B-2.0 AND Zlib (Windows gl2 helper files)"
+      "license": "Unlicense (main code) AND SGI-B-2.0 AND Zlib (Windows gl2 helper files)",
+      "android": "verificado"
     },
     {
       "id": "neverball",
@@ -103,7 +105,8 @@
       ],
       "entry_and_observable": "ball/main.c. Abrir un nivel, desplazar la bola, recoger una moneda y capturar el cambio del marcador.",
       "training_order": 3,
-      "license": "GPL-2.0-or-later (main code); GPLv3 (share/ease.c); MIT (share/miniz.[ch]); fonts/assets carry exceptions itemized in LICENSE.md and doc/legal; Octocat design used by permission"
+      "license": "GPL-2.0-or-later (main code); GPLv3 (share/ease.c); MIT (share/miniz.[ch]); fonts/assets carry exceptions itemized in LICENSE.md and doc/legal; Octocat design used by permission",
+      "android": "verificado"
     },
     {
       "id": "pixeltetris",
