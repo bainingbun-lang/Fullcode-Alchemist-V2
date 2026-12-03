@@ -126,7 +126,7 @@ def _render_cmake_header(template: str, variables: dict[str, str], options: list
     return rendered
 
 
-def _generated_headers(root: Path, calls: list, variables: dict[str, str]) -> dict[str, str]:
+def _generated_headers(root: Path, calls: list, variables: dict[str, str], base: str = "") -> dict[str, str]:
     generated = {}
     for command, args in calls:
         words = _words(args)
@@ -136,14 +136,103 @@ def _generated_headers(root: Path, calls: list, variables: dict[str, str]) -> di
         output_name = _cmake_path(words[1], variables)
         if source_name is None or output_name is None or output_name.suffix.lower() not in _HEADER_SUFFIXES:
             continue
-        source = root / source_name
-        output = root / output_name
+        source = root / base / source_name
+        output = root / base / output_name
         if (not source.is_file() or source.stat().st_size > _MAX_FILE
                 or not _inside_root(root, source) or not _inside_root(root, output)):
             continue
         template = source.read_text(encoding="utf-8", errors="replace")
-        generated[output_name.as_posix()] = _render_cmake_header(template, variables, words[2:])
+        generated[(Path(base) / output_name).as_posix()] = _render_cmake_header(template, variables, words[2:])
     return generated
+
+
+_CMAKE_SCOPES = ("PRIVATE", "PUBLIC", "INTERFACE", "SYSTEM", "BEFORE")
+
+
+def _cmake_directory(root: Path, base: str, text: str, variables: dict[str, str], texts: dict[str, str],
+                     state: dict, inherited: list[str], visited: set[str]) -> None:
+    directory = root / base
+    calls = list(_cmake_calls(text))
+    defines = list(inherited)
+    subdirectories = []
+    glob_specs = []
+    for command, args in calls:
+        words = _words(args)
+        if command == "project" and words:
+            variables["PROJECT_NAME"] = next(iter(_expand(words[0], variables)), words[0])
+        elif command == "set" and len(words) > 1:
+            cache_index = next((index for index, word in enumerate(words[1:], start=1)
+                                if word.upper() == "CACHE"), len(words))
+            variables[words[0]] = " ".join(words[1:cache_index])
+        elif command == "file" and len(words) > 2 and words[0].upper() == "GLOB":
+            glob_specs.append((words[1], [word for word in words[2:] if word.upper() != "CONFIGURE_DEPENDS"]))
+        elif command == "find_package" and words:
+            state["dependencies"].add(words[0])
+        elif command == "add_definitions":
+            defines.extend(word[2:] for word in words if word.startswith("-D") and len(word) > 2)
+        elif command == "add_subdirectory" and words:
+            subdirectories.append(words[0])
+
+    for variable, patterns in glob_specs:
+        expanded = []
+        for pattern in patterns:
+            relative = Path(pattern)
+            if relative.is_absolute() or ".." in relative.parts or "$" in pattern:
+                continue
+            expanded.extend(p.relative_to(directory).as_posix() for p in directory.glob(pattern)
+                            if p.is_file() and _inside_root(root, p))
+        variables[variable] = " ".join(sorted(expanded))
+
+    state["generated_headers"].update(_generated_headers(root, calls, variables, base))
+
+    targets = state["targets"]
+    first_local = len(targets)
+    for command, args in calls:
+        words = _words(args)
+        if command in ("add_executable", "add_library") and words:
+            target = next(iter(_expand(words[0], variables)), words[0])
+            sources_for_target = []
+            for word in words[1:]:
+                for source in _expand(word, variables):
+                    path = directory / source
+                    if path.is_file() and _inside_root(root, path) and path.suffix.lower() in _SOURCE_SUFFIXES:
+                        sources_for_target.append(path.relative_to(root).as_posix())
+            targets.append({"name": target, "type": "executable" if command == "add_executable" else "library",
+                            "sources": sorted(set(sources_for_target)), "include_dirs": []})
+        elif command == "target_include_directories" and len(words) > 1:
+            target_name = next(iter(_expand(words[0], variables)), words[0])
+            target = next((item for item in targets if item["name"] == target_name), None)
+            if target:
+                for word in words[1:]:
+                    if word.upper() in _CMAKE_SCOPES:
+                        continue
+                    for include in _expand(word, variables):
+                        path = directory / include
+                        if path.is_dir() and _inside_root(root, path):
+                            target["include_dirs"].append(path.relative_to(root).as_posix())
+                target["include_dirs"] = sorted(set(target["include_dirs"]))
+        elif command == "target_compile_definitions" and len(words) > 1:
+            target_name = next(iter(_expand(words[0], variables)), words[0])
+            target = next((item for item in targets if item["name"] == target_name), None)
+            if target:
+                target.setdefault("defines", []).extend(word for word in words[1:] if word.upper() not in _CMAKE_SCOPES)
+        elif command == "target_link_libraries" and len(words) > 1:
+            state["link_libraries"].update(word for word in words[1:] if not word.startswith(("${", "$<"))
+                                           and word.upper() not in ("PRIVATE", "PUBLIC", "INTERFACE", "DEBUG", "RELEASE"))
+    for item in targets[first_local:]:
+        merged = list(dict.fromkeys([*defines, *item.get("defines", [])]))
+        if merged:
+            item["defines"] = merged
+
+    for word in subdirectories:
+        for name in _expand(word, variables):
+            child = Path(base) / name
+            key = (child / "CMakeLists.txt").as_posix()
+            if (Path(name).is_absolute() or ".." in Path(name).parts or "$" in name
+                    or key not in texts or child.as_posix() in visited):
+                continue
+            visited.add(child.as_posix())
+            _cmake_directory(root, child.as_posix(), texts[key], dict(variables), texts, state, defines, visited)
 
 
 def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict:
@@ -189,59 +278,10 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
     glob_specs = []
     generated_headers = {}
     if cmake_file is not None:
-        calls = list(_cmake_calls(cmake_file))
-        for command, args in calls:
-            words = _words(args)
-            if command == "project" and words:
-                variables["PROJECT_NAME"] = words[0]
-            elif command == "set" and len(words) > 1:
-                cache_index = next((index for index, word in enumerate(words[1:], start=1)
-                                    if word.upper() == "CACHE"), len(words))
-                variables[words[0]] = " ".join(words[1:cache_index])
-            elif command == "file" and len(words) > 2 and words[0].upper() == "GLOB":
-                glob_specs.append((words[1], [word for word in words[2:] if word.upper() != "CONFIGURE_DEPENDS"]))
-            elif command == "find_package" and words:
-                dependencies.add(words[0])
-
-        for variable, patterns in glob_specs:
-            expanded = []
-            for pattern in patterns:
-                relative = Path(pattern)
-                if relative.is_absolute() or ".." in relative.parts or "$" in pattern:
-                    continue
-                expanded.extend(p.relative_to(root).as_posix() for p in root.glob(pattern)
-                                if p.is_file() and _inside_root(root, p))
-            variables[variable] = " ".join(sorted(expanded))
-
-        generated_headers = _generated_headers(root, calls, variables)
-
-        for command, args in calls:
-            words = _words(args)
-            if command in ("add_executable", "add_library") and words:
-                target = next(iter(_expand(words[0], variables)), words[0])
-                sources_for_target = []
-                for word in words[1:]:
-                    for source in _expand(word, variables):
-                        path = root / source
-                        if path.is_file() and _inside_root(root, path) and path.suffix.lower() in _SOURCE_SUFFIXES:
-                            sources_for_target.append(path.relative_to(root).as_posix())
-                targets.append({"name": target, "type": "executable" if command == "add_executable" else "library",
-                                "sources": sorted(set(sources_for_target)), "include_dirs": []})
-            elif command == "target_include_directories" and len(words) > 1:
-                target_name = next(iter(_expand(words[0], variables)), words[0])
-                target = next((item for item in targets if item["name"] == target_name), None)
-                if target:
-                    for word in words[1:]:
-                        if word.upper() in ("PRIVATE", "PUBLIC", "INTERFACE", "SYSTEM", "BEFORE"):
-                            continue
-                        for directory in _expand(word, variables):
-                            path = root / directory
-                            if path.is_dir() and _inside_root(root, path):
-                                target["include_dirs"].append(path.relative_to(root).as_posix())
-                    target["include_dirs"] = sorted(set(target["include_dirs"]))
-            elif command == "target_link_libraries" and len(words) > 1:
-                link_libraries.update(word for word in words[1:] if not word.startswith(("${", "$<"))
-                                      and word.upper() not in ("PRIVATE", "PUBLIC", "INTERFACE", "DEBUG", "RELEASE"))
+        cmake_texts = {path.relative_to(root).as_posix(): text for path, text in files if path.name.lower() == "cmakelists.txt"}
+        state = {"targets": targets, "dependencies": dependencies, "link_libraries": link_libraries,
+                 "generated_headers": generated_headers}
+        _cmake_directory(root, "", cmake_file, variables, cmake_texts, state, [], set())
 
     makefile = next((text for path, text in files if path.parent == root and path.name.lower() in ("makefile", "gnumakefile")), None)
     if cmake_file is None and makefile is not None:

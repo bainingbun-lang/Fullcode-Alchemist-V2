@@ -35,6 +35,14 @@ def _directx_libraries(report: dict) -> list[str]:
     return [*found, "-ldxguid"] if found else []
 
 
+def _import_libraries(report: dict) -> list[str]:
+    return [f"-l{name[:-4].lower()}" for name in sorted(report["link_libraries"]) if name.lower().endswith(".lib")]
+
+
+def _uses_wide_entry(report: dict) -> bool:
+    return any(item.get("entry") == "wWinMain" for item in report["features"].get("win32", {}).values())
+
+
 def _uses_winmain(report: dict) -> bool:
     return any(item.get("entry") in ("WinMain", "wWinMain") for item in report["features"].get("win32", {}).values())
 
@@ -82,7 +90,7 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
             targets = [item for item in targets if item["name"] == program]
         if len(targets) != 1:
             names = ", ".join(sorted(item["name"] for item in targets)) or "none"
-            raise ValueError(f"Windows build requires exactly one executable with listed sources (choose with --program or --source): {names}")
+            raise ValueError(f"Windows build requires exactly one executable with listed sources (choose with --program or --source-file): {names}")
         target = targets[0]
         chosen = target["sources"]
         name = target["name"]
@@ -105,7 +113,8 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
     gui = subsystem == "windows" or (subsystem == "auto" and _uses_winmain(report))
     exe = output / f"{name}.exe"
     link = [cxx_compiler, *objects, "-o", str(exe), "-static", "-static-libgcc", "-static-libstdc++",
-            "-mwindows" if gui else "-mconsole", *libs, *_directx_libraries(report), *_SYSTEM_LIBRARIES]
+            "-mwindows" if gui else "-mconsole", *(("-municode",) if _uses_wide_entry(report) else ()),
+            *libs, *_import_libraries(report), *_directx_libraries(report), *_SYSTEM_LIBRARIES]
     _run(link, logs / "link.log")
     (output / "build.json").write_text(json.dumps({
         "name": name, "arch": arch, "subsystem": "windows" if gui else "console",

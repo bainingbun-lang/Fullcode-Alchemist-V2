@@ -4,12 +4,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fca.build.windows import build_windows
+from fca.build.windows import _import_libraries, build_windows
 
 HAS_COMPILER = shutil.which("x86_64-w64-mingw32-gcc") is not None and shutil.which("x86_64-w64-mingw32-g++") is not None
 
 CONSOLE = "#include <windows.h>\nint main(void) { Sleep(1); return 0; }\n"
 GUI = "#include <windows.h>\nint WINAPI WinMain(HINSTANCE a, HINSTANCE b, LPSTR c, int d) { return 0; }\n"
+
+
+WIDE = "#include <windows.h>\nint WINAPI wWinMain(HINSTANCE a, HINSTANCE b, PWSTR c, int d) { return 0; }\n"
 
 
 def make_project(root: Path, files: dict[str, str]) -> Path:
@@ -105,6 +108,23 @@ class WindowsBuildTests(unittest.TestCase):
             with self.assertRaises(ValueError) as caught:
                 build_windows(project, output=Path(temp) / "out", sources=("bad.c",))
         self.assertIn("compile-000 failed", str(caught.exception))
+
+
+class ImportLibraryTests(unittest.TestCase):
+    def test_lib_names_become_link_options(self):
+        report = {"link_libraries": ["Shlwapi.lib", "d2d1.lib", "m", "SDL2::SDL2", "DWRITE.LIB"]}
+        self.assertEqual(_import_libraries(report), ["-ld2d1", "-ldwrite", "-lshlwapi"])
+
+
+@unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+class WideEntryTests(unittest.TestCase):
+    def test_wide_winmain_links_with_municode(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"w.c": WIDE})
+            exe = build_windows(project, output=Path(temp) / "out", sources=("w.c",))
+            self.assertEqual(exe.read_bytes()[:2], b"MZ")
+            info = json.loads((Path(temp) / "out" / "build.json").read_text())
+        self.assertEqual(info["subsystem"], "windows")
 
 
 if __name__ == "__main__":
