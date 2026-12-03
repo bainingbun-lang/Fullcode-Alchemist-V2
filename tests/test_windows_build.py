@@ -127,5 +127,33 @@ class WideEntryTests(unittest.TestCase):
         self.assertEqual(info["subsystem"], "windows")
 
 
+@unittest.skipUnless(HAS_COMPILER, "falta el compilador cruzado de Windows")
+class IncludeCaseTests(unittest.TestCase):
+    def build(self, source: str, **files):
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"a.c": source, **files})
+            exe = build_windows(project, output=Path(temp) / "out", sources=("a.c",))
+            aliases = sorted(path.relative_to(Path(temp) / "out" / "include-aliases").as_posix()
+                             for path in (Path(temp) / "out" / "include-aliases").rglob("*") if path.is_file())
+            return exe.is_file(), aliases
+
+    def test_headers_with_different_case_get_an_alias(self):
+        built, aliases = self.build("#include <Windows.h>\n#include <Shellapi.h>\nint main(void) { return 0; }\n")
+        self.assertTrue(built)
+        self.assertEqual(aliases, ["Shellapi.h", "Windows.h"])
+
+    def test_exact_names_need_no_alias(self):
+        source = "#include <windows.h>\nint main(void) { return 0; }\n"
+        with tempfile.TemporaryDirectory() as temp:
+            project = make_project(Path(temp), {"a.c": source})
+            build_windows(project, output=Path(temp) / "out", sources=("a.c",))
+            self.assertFalse((Path(temp) / "out" / "include-aliases").exists())
+
+    def test_project_headers_are_never_aliased(self):
+        built, aliases = self.build('#include "Util.h"\nint main(void) { return util(); }\n', **{"Util.h": "static int util(void) { return 0; }\n"})
+        self.assertTrue(built)
+        self.assertEqual(aliases, [])
+
+
 if __name__ == "__main__":
     unittest.main()

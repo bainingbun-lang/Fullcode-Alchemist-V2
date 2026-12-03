@@ -36,7 +36,50 @@ def _directx_libraries(report: dict) -> list[str]:
 
 
 def _import_libraries(report: dict) -> list[str]:
-    return [f"-l{name[:-4].lower()}" for name in sorted(report["link_libraries"]) if name.lower().endswith(".lib")]
+    return [f"-l{name[:-4].lower()}" for name in sorted(report["link_libraries"], key=str.lower) if name.lower().endswith(".lib")]
+
+
+_INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^>"\n]+)[>"]', re.MULTILINE)
+_HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx", ".inl", ".inc"}
+
+
+def _system_include_dirs(compiler: str) -> list[Path]:
+    result = subprocess.run([compiler, "-E", "-x", "c++", "-", "-v"], input="", text=True, capture_output=True)
+    found = []
+    reading = False
+    for line in result.stderr.splitlines():
+        if line.startswith("#include <...> search starts here"):
+            reading = True
+        elif line.startswith("End of search list"):
+            break
+        elif reading:
+            found.append(Path(line.strip()))
+    return found
+
+
+def _include_aliases(root: Path, compiler: str, target: Path) -> Path | None:
+    system = {}
+    for directory in _system_include_dirs(compiler):
+        for path in directory.rglob("*"):
+            if path.is_file():
+                system.setdefault(path.relative_to(directory).as_posix().lower(), path.relative_to(directory).as_posix())
+    local = {path.name.lower() for path in root.rglob("*") if path.is_file()}
+    wanted = {}
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in _SOURCE_SUFFIXES | _HEADER_SUFFIXES:
+            continue
+        for name in _INCLUDE.findall(path.read_text(encoding="utf-8", errors="replace")):
+            name = name.replace("\\", "/")
+            real = system.get(name.lower())
+            if real and real != name and Path(name).name.lower() not in local and ".." not in Path(name).parts:
+                wanted[name] = real
+    if not wanted:
+        return None
+    for name, real in wanted.items():
+        alias = target / name
+        alias.parent.mkdir(parents=True, exist_ok=True)
+        alias.write_text(f"#include <{real}>\n")
+    return target
 
 
 def _uses_wide_entry(report: dict) -> bool:
@@ -96,6 +139,9 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
         name = target["name"]
 
     flags = ["-O2", *(f"-D{item}" for item in (*target["defines"], *defines))]
+    aliases = _include_aliases(root, cxx_compiler, output / "include-aliases")
+    if aliases:
+        flags.extend(("-idirafter", str(aliases)))
     for relative in {str(Path(item).parent) for item in chosen} | set(target["include_dirs"]) | set(include_dirs):
         flags.append(f"-I{root / relative}")
     objects = []
