@@ -60,6 +60,17 @@ python -m fca transmute ./juego --target android-arm64 --apk --output ./salida \
 
 Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones.
 
+## Compilar un proyecto de Windows
+
+`winbuild` genera un `.exe` de Windows a partir del código fuente, con el compilador cruzado `llvm-mingw` (en Termux: `pkg install llvm-mingw-w64`). Sirve para proyectos que se pueden construir con MinGW. No usa Android.
+
+```sh
+python -m fca winbuild ./proyecto --output ./salida --source-file src/main.cpp --subsystem windows
+python -m fca winbuild ./proyecto --output ./salida --program juego --make-var MODO=release
+```
+
+Enlaza de forma estática, así que el `.exe` no necesita bibliotecas de MinGW. Elige el subsistema gráfico si el código define `WinMain`, y añade las bibliotecas de Windows habituales y las de DirectX que detecta en las cabeceras. `--arch arm64` genera un ejecutable de Windows ARM64. Si no se indica `--source-file`, FCA lee el Makefile o CMakeLists para encontrar el programa.
+
 ## Comprobar en un dispositivo
 
 ```sh
