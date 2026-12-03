@@ -73,6 +73,11 @@ class AssetsCwdTests(unittest.TestCase):
         self.assertIn("chdir(folder)", source)
         self.assertNotIn("mkdir", source)
 
+    def test_relative_paths_are_opened_from_the_filesystem_first(self):
+        source = _assets_cwd_source("GAME_DATA")
+        self.assertIn("SDL_RWFromFile(const char *file", source)
+        self.assertLess(source.index("fopen(file, mode)"), source.index("RTLD_NEXT"))
+
     def test_working_folder_name_is_validated(self):
         from pathlib import Path
         files = {"CMakeLists.txt": cmake("main.cpp"), "main.cpp": "int main() { return 0; }\n"}

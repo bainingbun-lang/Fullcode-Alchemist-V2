@@ -494,7 +494,14 @@ def _assets_cwd_source(env_name: str, subfolder: str = ".") -> str:
     else:
         enter = "        chdir(folder);\n"
     return (
-        "#include <stdio.h>\n#include <stdlib.h>\n#include <sys/stat.h>\n#include <unistd.h>\n"
+        "#define _GNU_SOURCE\n#include <dlfcn.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <sys/stat.h>\n#include <unistd.h>\n"
+        "typedef struct SDL_RWops SDL_RWops;\nSDL_RWops *SDL_RWFromFP(void *fp, int autoclose);\n"
+        "SDL_RWops *SDL_RWFromFile(const char *file, const char *mode)\n{\n"
+        "    static SDL_RWops *(*next)(const char *, const char *);\n"
+        "    FILE *handle = file && mode ? fopen(file, mode) : NULL;\n"
+        "    if (handle) {\n        return SDL_RWFromFP(handle, 1);\n    }\n"
+        '    if (!next) {\n        next = (SDL_RWops *(*)(const char *, const char *))dlsym(RTLD_NEXT, "SDL_RWFromFile");\n    }\n'
+        "    return next ? next(file, mode) : NULL;\n}\n"
         "__attribute__((constructor)) static void fca_assets_chdir(void)\n{\n"
         f'    const char *folder = getenv("{env_name}");\n'
         "    if (folder && *folder) {\n" + enter + "    }\n}\n"
