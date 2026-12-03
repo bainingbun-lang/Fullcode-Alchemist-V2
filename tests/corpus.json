@@ -166,32 +166,8 @@
       ],
       "entry_and_observable": "Por definir al compilar: elegir un demo con ventana y capturar el resultado.",
       "training_order": 4,
-      "license": "MIT"
-    },
-    {
-      "id": "gdi-3d-renderer",
-      "name": "GDI 3D Renderer",
-      "split": "training",
-      "wave": 2,
-      "url": "https://github.com/thenanisore/gdi-3d-renderer",
-      "commit": "84ec089a08a36888374fb30bd4d6429c4694882e",
-      "language": "C++",
-      "build": "MSBuild (.sln y .vcxproj)",
-      "dependencies": [
-        "Win32 GDI"
-      ],
-      "apis_confirmed": [],
-      "apis_detected": [
-        "WinMain",
-        "vcxproj"
-      ],
-      "windows": "Renderizador 3D por software que dibuja con GDI. Se construye con Visual Studio.",
-      "sources": [
-        "https://github.com/thenanisore/gdi-3d-renderer/tree/84ec089a08a36888374fb30bd4d6429c4694882e"
-      ],
-      "entry_and_observable": "Por definir al compilar: capturar la ventana con el modelo en 3D.",
-      "training_order": 5,
-      "license": "MIT"
+      "license": "MIT",
+      "windows_build": "compila (ejemplos sueltos con --source-file)"
     },
     {
       "id": "d3d-9211",
@@ -222,7 +198,9 @@
       ],
       "entry_and_observable": "Por definir al compilar: capturar la ventana con la imagen compartida.",
       "training_order": 6,
-      "license": "MIT"
+      "license": "MIT",
+      "windows_build": "falla",
+      "windows_build_note": "Pasa un std::wstring a ifstream, una extensión de MSVC que la biblioteca estándar de llvm-mingw no ofrece."
     },
     {
       "id": "pongd2d",
@@ -280,6 +258,181 @@
       "entry_and_observable": "Por definir: necesita los datos del juego original.",
       "training_order": 8,
       "license": "MIT"
+    },
+    {
+      "id": "learnwin32-helloworld",
+      "name": "LearnWin32 HelloWorld",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/HelloWorld/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "WinMain o wWinMain",
+        "ventana"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/HelloWorld"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 4,
+      "license": "MIT",
+      "windows_build": "compila"
+    },
+    {
+      "id": "learnwin32-basewindow",
+      "name": "LearnWin32 BaseWindow",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/BaseWindow/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "clase de ventana base"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/BaseWindow"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 5,
+      "license": "MIT",
+      "windows_build": "compila"
+    },
+    {
+      "id": "learnwin32-drawcircle",
+      "name": "LearnWin32 DrawCircle",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/DrawCircle/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "ratón",
+        "Direct2D"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/DrawCircle"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 6,
+      "license": "MIT",
+      "windows_build": "compila"
+    },
+    {
+      "id": "learnwin32-direct2dcircle",
+      "name": "LearnWin32 Direct2DCircle",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/Direct2DCircle/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/Direct2DCircle"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 7,
+      "license": "MIT",
+      "windows_build": "compila"
+    },
+    {
+      "id": "learnwin32-simpledrawing",
+      "name": "LearnWin32 SimpleDrawing",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/SimpleDrawing/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D",
+        "archivos de diálogo"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/SimpleDrawing"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 8,
+      "license": "MIT",
+      "windows_build": "compila"
+    },
+    {
+      "id": "learnwin32-direct2dclock",
+      "name": "LearnWin32 Direct2DClock",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/Direct2DClock/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D",
+        "ATL"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D",
+        "ATL"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/Direct2DClock"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 9,
+      "license": "MIT",
+      "windows_build": "falla",
+      "windows_build_note": "Usa ATL (atlbase.h), una biblioteca exclusiva de MSVC."
+    }
+  ],
+  "excluded": [
+    {
+      "id": "gdi-3d-renderer",
+      "reason": "Es C++/CLI (WinForms administrado), no Win32 nativo. Pertenece a la oleada de lenguajes gestionados.",
+      "url": "https://github.com/thenanisore/gdi-3d-renderer",
+      "commit": "84ec089a08a36888374fb30bd4d6429c4694882e"
     }
   ]
 }
