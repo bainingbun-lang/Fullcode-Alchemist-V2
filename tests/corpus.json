@@ -111,7 +111,7 @@
     {
       "id": "pixeltetris",
       "name": "Pixeltetris",
-      "split": "reserved",
+      "split": "training",
       "url": "https://github.com/mvlassis/pixeltetris",
       "commit": "74aa12f7b245998aa05dc546277f781c1e0e6a7e",
       "language": "C++",
@@ -138,7 +138,13 @@
         "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/src/inputmanager.cpp"
       ],
       "entry_and_observable": "src/main.cpp. Iniciar una partida, mover o girar una pieza y capturar su nueva posición.",
-      "license": "MIT (source; creator says sprites are self-created but sprite license not explicit); OFL-1.1 (Munro fonts); CMake find modules have separate copyright/license text"
+      "license": "MIT (source; creator says sprites are self-created but sprite license not explicit); OFL-1.1 (Munro fonts); CMake find modules have separate copyright/license text",
+      "baseline": {
+        "date": "2026-12-03",
+        "result": "falla",
+        "detail": "El análisis encuentra el objetivo Pixeltetris pero con 0 fuentes, así que no se podía construir. Se anotó antes de tocar nada."
+      },
+      "split_note": "Era el reservado de la oleada 1. Pasa a entrenamiento porque se usará para arreglar la herramienta."
     },
     {
       "id": "gamelib",
@@ -440,6 +446,29 @@
       "license": "MIT",
       "windows_build": "falla",
       "windows_build_note": "Usa ATL (atlbase.h), una biblioteca exclusiva de MSVC."
+    },
+    {
+      "id": "entt-pacman",
+      "name": "EnTT Pacman",
+      "split": "reserved",
+      "wave": 1,
+      "url": "https://github.com/indianakernick/EnTT-Pacman",
+      "commit": "8d0ad586decc80aebe1431456b092507be26b372",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [],
+      "windows": "Se construye con CMake y trae EnTT en third_party.",
+      "sources": [
+        "https://github.com/indianakernick/EnTT-Pacman/tree/8d0ad586decc80aebe1431456b092507be26b372"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir el juego y capturar una partida.",
+      "license": "MIT",
+      "reserved_since": "2026-12-03",
+      "reserved_note": "Elegido sin leer su código ni ajustar nada contra él. No se usa para arreglar la herramienta."
     }
   ],
   "excluded": [
