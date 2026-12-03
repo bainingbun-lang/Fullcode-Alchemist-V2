@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import json
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from fca.analysis.detect import analyze_project
 from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
+from fca.build import winlator
 from fca.verify.android import read_report, verify_android
 
 
@@ -47,6 +49,14 @@ def main(argv=None) -> int:
     windows.add_argument("--subsystem", choices=("auto", "windows", "console"), default="auto")
     windows.add_argument("--arch", choices=("x86_64", "arm64"), default="x86_64")
     windows.add_argument("--revision")
+    shortcut = commands.add_parser("winlator", help="create a Winlator shortcut for a Windows executable")
+    shortcut.add_argument("exe", type=Path)
+    shortcut.add_argument("--name")
+    shortcut.add_argument("--container", type=int, default=1)
+    shortcut.add_argument("--drive", action="append", default=[], help="drive mapping LETTER=ANDROID_PATH")
+    shortcut.add_argument("--stage", type=Path, help="copy the .exe into this folder first (it must be on a container drive)")
+    shortcut.add_argument("--install", action="store_true", help="copy the shortcut into the container (needs root)")
+    shortcut.add_argument("--launch", action="store_true", help="open it in Winlator (needs root)")
     transmute = commands.add_parser("transmute", help="build a source project for a native platform")
     transmute.add_argument("source", type=Path)
     transmute.add_argument("--target", choices=("android-arm64",), required=True)
@@ -99,6 +109,26 @@ def main(argv=None) -> int:
             if result.get("error"):
                 print(f"Error: {result['error']}")
             return 0 if result.get("status") == "passed" else 2
+        if args.command == "winlator":
+            drives = dict(winlator.DEFAULT_DRIVES)
+            for item in args.drive:
+                letter, separator, root = item.partition("=")
+                if len(letter) != 1 or not separator:
+                    raise ValueError(f"--drive needs LETTER=PATH: {item!r}")
+                drives[letter.upper()] = root
+            exe = winlator.stage_executable(args.exe, args.stage) if args.stage else args.exe
+            name = args.name or Path(exe).stem
+            text = winlator.shortcut_text(name, winlator.to_wine_path(Path(exe).resolve(), drives))
+            if not args.install:
+                print(text, end="")
+                return 0
+            target = winlator.install_shortcut(name, text, args.container)
+            if args.launch:
+                result = subprocess.run(winlator.launch_command(args.container, target), text=True, capture_output=True)
+                if result.returncode:
+                    raise ValueError(f"Could not open Winlator: {result.stderr.strip()}")
+            print(target)
+            return 0
         if args.command == "winbuild":
             exe = build_windows(args.source, output=args.output, program=args.program, sources=tuple(args.source_file),
                 defines=tuple(args.define), include_dirs=tuple(args.include_dir), libs=tuple(args.lib),
