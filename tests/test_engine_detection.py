@@ -35,9 +35,11 @@ class EngineDetectionTests(unittest.TestCase):
         (self.root / "n").mkdir()
         self.assertEqual(main(["port", str(self.root / "n"), "--output", str(self.root / "o.apk")]), 2)
 
-    def test_port_asks_renpy_for_template_and_sdk(self):
+    def test_port_reports_missing_renpy_sdk_and_template(self):
         project = make_project(self.root / "r")
-        self.assertEqual(main(["port", str(project), "--output", str(self.root / "o.apk")]), 2)
+        env = {"FCA_RENPY_HOME": str(self.root / "home"), "FCA_RENPY_SDK_ROOT": str(self.root / "none")}
+        with mock.patch.dict(os.environ, env):
+            self.assertEqual(main(["port", str(project), "--output", str(self.root / "o.apk")]), 2)
 
 
 if __name__ == "__main__":

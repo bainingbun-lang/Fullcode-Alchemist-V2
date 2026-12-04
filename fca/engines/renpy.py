@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import io
 import json
+import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -22,12 +25,112 @@ def detect(source: Path) -> dict | None:
     return {"engine": "renpy", "version": _version(Path(source))}
 
 
+VERSION_PATTERN = re.compile(rb"(\d+\.\d+\.\d+(?:\.\d+)?)")
+
+
+def home_dir() -> Path:
+    return Path(os.environ.get("FCA_RENPY_HOME", Path.home() / ".fca" / "renpy"))
+
+
+def short_version(version: str | None) -> str | None:
+    match = re.match(r"(\d+\.\d+\.\d+)", version or "")
+    return match.group(1) if match else None
+
+
 def _version(source: Path) -> str | None:
+    for name in ("vc_version.py", "vc_version.pyc", "vc_version.pyo"):
+        path = source / "renpy" / name
+        if path.is_file():
+            data = path.read_bytes()
+            found = re.search(rb"version\s*=\s*'" + VERSION_PATTERN.pattern + rb"'", data) or VERSION_PATTERN.search(data)
+            if found:
+                return found.group(1).decode()
     init = source / "renpy" / "__init__.py"
-    if not init.is_file():
-        return None
-    match = re.search(r"version_tuple\s*=\s*VersionTuple\((\d+),\s*(\d+),\s*(\d+)", init.read_text(errors="ignore"))
-    return ".".join(match.groups()) if match else None
+    if init.is_file():
+        match = re.search(r"version_tuple\s*=\s*(?:VersionTuple)?\((\d+),\s*(\d+),\s*(\d+)", init.read_text(errors="ignore"))
+        if match:
+            return ".".join(match.groups())
+    return None
+
+
+def sdk_version(sdk: Path) -> str | None:
+    found = _version(Path(sdk))
+    if found:
+        return found
+    match = re.search(r"renpy-(\d+\.\d+\.\d+)", Path(sdk).resolve().name)
+    return match.group(1) if match else None
+
+
+def template_version(template: Path) -> str | None:
+    with zipfile.ZipFile(template) as archive:
+        if "assets/private.mp3" not in archive.namelist():
+            return None
+        with tarfile.open(fileobj=io.BytesIO(archive.read("assets/private.mp3")), mode="r:gz") as bundle:
+            for member in bundle:
+                if member.name.endswith("renpy/vc_version.pyc"):
+                    found = VERSION_PATTERN.search(bundle.extractfile(member).read())
+                    return found.group(1).decode() if found else None
+    return None
+
+
+def register_template(template: Path, home: Path | None = None) -> tuple[str, Path]:
+    version = template_version(template)
+    if version is None:
+        raise ValueError(f"{template} is not an APK of a Ren'Py game (engine version not found)")
+    target = (home or home_dir()) / "templates" / f"{version}.apk"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(template, target)
+    return version, target
+
+
+def list_templates(home: Path | None = None) -> list[str]:
+    return sorted(path.stem for path in ((home or home_dir()) / "templates").glob("*.apk"))
+
+
+def find_template(version: str, home: Path | None = None) -> Path | None:
+    wanted = short_version(version)
+    for path in sorted(((home or home_dir()) / "templates").glob("*.apk")):
+        if short_version(path.stem) == wanted:
+            return path
+    return None
+
+
+def find_sdk(version: str, roots: list[Path] | None = None) -> Path | None:
+    wanted = short_version(version)
+    folders = list(roots or [])
+    if os.environ.get("FCA_RENPY_SDK_ROOT"):
+        folders.append(Path(os.environ["FCA_RENPY_SDK_ROOT"]))
+    folders.append(home_dir() / "sdk")
+    for folder in folders:
+        for path in sorted(Path(folder).glob("renpy-*")) if Path(folder).is_dir() else []:
+            if path.is_dir() and (path / "renpy.py").is_file() and short_version(sdk_version(path)) == wanted:
+                return path
+    return None
+
+
+def resolve(source: Path, template: Path | None, sdk: Path | None, version: str | None,
+            sdk_roots: list[Path] | None = None, home: Path | None = None) -> tuple[Path, Path, str]:
+    found = detect(source)
+    if found is None:
+        raise ValueError(f"{source} is not a Ren'Py project")
+    version = version or found["version"]
+    if version is None and sdk is not None:
+        version = sdk_version(sdk)
+    if version is None and template is not None:
+        version = template_version(template)
+    if version is None:
+        raise ValueError("could not tell the Ren'Py version of the game: pass --engine-version, --sdk or --template")
+    sdk = Path(sdk) if sdk else find_sdk(version, sdk_roots)
+    if sdk is None:
+        raise ValueError(f"no Ren'Py SDK for {short_version(version)}: pass --sdk or put it in {home_dir() / 'sdk'}")
+    template = Path(template) if template else find_template(version, home)
+    if template is None:
+        have = ", ".join(list_templates(home)) or "none"
+        raise ValueError(f"no template APK for Ren'Py {short_version(version)} (available: {have}); add one with 'fca renpy-template add APK'")
+    sdk_short, template_short = short_version(sdk_version(sdk)), short_version(template_version(template))
+    if sdk_short != template_short or short_version(version) != sdk_short:
+        raise ValueError(f"version mismatch: game {short_version(version)}, SDK {sdk_short}, template {template_short}; they must be the same")
+    return template, sdk, short_version(version)
 
 
 def asset_name(relative: Path) -> str:
@@ -90,10 +193,10 @@ def retarget(template: Path, package_name: str, app_name: str, work: Path, runne
     return rebuilt
 
 
-def package(source: Path, template: Path, sdk: Path, output: Path, keystore: Path | None = None,
-            name: str | None = None, runner=subprocess.run) -> Path:
-    if detect(source) is None:
-        raise ValueError(f"{source} is not a Ren'Py project")
+def package(source: Path, template: Path | None, sdk: Path | None, output: Path, keystore: Path | None = None,
+            name: str | None = None, runner=subprocess.run, version: str | None = None,
+            sdk_roots: list[Path] | None = None) -> Path:
+    template, sdk, _ = resolve(source, template, sdk, version, sdk_roots)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="fca-renpy-") as temporary:

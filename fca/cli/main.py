@@ -68,8 +68,10 @@ def main(argv=None) -> int:
     shortcut.add_argument("--launch", action="store_true", help="open it in Winlator (needs root)")
     renpy_command = commands.add_parser("renpy", help="package a Ren'Py game into an APK from a template APK of the same version")
     renpy_command.add_argument("source", type=Path)
-    renpy_command.add_argument("--template", type=Path, required=True, help="APK of any Ren'Py game built with the same engine version")
-    renpy_command.add_argument("--sdk", type=Path, required=True, help="Ren'Py arm SDK of the same version")
+    renpy_command.add_argument("--template", type=Path, help="APK of any Ren'Py game with the same engine version (default: the registered one)")
+    renpy_command.add_argument("--sdk", type=Path, help="Ren'Py arm SDK of the same version (default: searched by version)")
+    renpy_command.add_argument("--engine-version", help="Ren'Py version of the game when it cannot be read, e.g. 8.6.1")
+    renpy_command.add_argument("--sdk-root", type=Path, action="append", default=[], help="folder with renpy-<version>-sdkarm folders")
     renpy_command.add_argument("--output", type=Path, required=True)
     renpy_command.add_argument("--keystore", type=Path)
     renpy_command.add_argument("--name", help="app name (default: folder name); the package becomes org.fca.renpy.<name>")
@@ -96,6 +98,9 @@ def main(argv=None) -> int:
     game.add_argument("--entry", help="script to run (default: main.py or the file with a __main__ guard)")
     game.add_argument("--name")
     game.add_argument("--keystore", type=Path)
+    registry = commands.add_parser("renpy-template", help="register or list template APKs, one per Ren'Py version")
+    registry.add_argument("action", choices=("add", "list"))
+    registry.add_argument("apk", type=Path, nargs="?")
     rpg = commands.add_parser("rpgmaker", help="package an RPG Maker MV/MZ game (www/ folder) into an APK with a WebView")
     rpg.add_argument("source", type=Path)
     rpg.add_argument("--android-jar", type=Path, required=True)
@@ -139,7 +144,8 @@ def main(argv=None) -> int:
 
     try:
         if args.command == "renpy":
-            apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
+            apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name,
+                                version=args.engine_version, sdk_roots=args.sdk_root)
             print(f"APK: {apk}")
             return 0
         if args.command == "port":
@@ -154,10 +160,17 @@ def main(argv=None) -> int:
                     raise ValueError("android.jar not found: pass --android-jar or set ANDROID_HOME")
                 apk = rpgmaker.package(args.source, jar, args.output, args.name, args.keystore)
             else:
-                if not args.template or not args.sdk:
-                    raise ValueError(f"Ren'Py {engine['version'] or ''}".strip() + " detected: pass --template (APK of the same version) and --sdk")
                 apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
             print(f"{engine['engine']}: {apk}")
+            return 0
+        if args.command == "renpy-template":
+            if args.action == "list":
+                print("\n".join(renpy.list_templates()) or "no templates registered")
+                return 0
+            if args.apk is None:
+                raise ValueError("renpy-template add needs the APK")
+            version, target = renpy.register_template(args.apk)
+            print(f"Ren'Py {version}: {target}")
             return 0
         if args.command == "pygame-runtime":
             print(pygame.prepare_runtime(args.pygame_build, args.output))
