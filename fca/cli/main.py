@@ -12,6 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
+from fca.cli.corpus import DEFAULT_CORPUS, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
 
@@ -31,6 +32,11 @@ def main(argv=None) -> int:
     analyze = commands.add_parser("analyze", help="statically inventory a local project or ZIP")
     analyze.add_argument("source", type=Path)
     analyze.add_argument("--revision", help="full commit ID for a local Git repository")
+    corpus = commands.add_parser("corpus", help="measure the analysis over the project corpus")
+    corpus.add_argument("--root", type=Path, required=True, help="folder with one subfolder per project id")
+    corpus.add_argument("--split", choices=("training", "reserved", "stretch"))
+    corpus.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
+    corpus.add_argument("--output", type=Path, default=Path("corpus-report.json"))
     verify = commands.add_parser("verify", help="install and launch an Android APK on a virtual display")
     verify.add_argument("output", type=Path, help="APK or output directory containing the built APK")
     verify.add_argument("--serial", required=True, help="ADB device serial")
@@ -93,6 +99,11 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "corpus":
+            entries = run_corpus(args.root, args.split, args.corpus)
+            args.output.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
+            print(summarize(entries))
+            return 0
         if args.command == "verify":
             result = verify_android(args.output, args.serial, quick=args.quick)
             print(json.dumps(result, indent=2, ensure_ascii=False))
