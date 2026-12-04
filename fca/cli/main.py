@@ -12,7 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
-from fca.engines import detect_engine, find_android_jar, renpy, rpgmaker
+from fca.engines import detect_engine, find_android_jar, pygame, renpy, rpgmaker
 from fca.cli.corpus import DEFAULT_CORPUS, read_build_args, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
@@ -81,6 +81,21 @@ def main(argv=None) -> int:
     port.add_argument("--android-jar", type=Path, help="android.jar (default: found in the Android SDK)")
     port.add_argument("--template", type=Path, help="Ren'Py only: APK of a game built with the same engine version")
     port.add_argument("--sdk", type=Path, help="Ren'Py only: arm SDK of the same version")
+    runtime = commands.add_parser("pygame-runtime", help="prepare the Python + pygame runtime (libraries and modules) once")
+    runtime.add_argument("--pygame-build", type=Path, required=True, help="build/lib.* folder of pygame-ce built in Termux")
+    runtime.add_argument("--output", type=Path, required=True)
+    game = commands.add_parser("pygame", help="package a pygame game into an APK that embeds Python")
+    game.add_argument("source", type=Path)
+    game.add_argument("--runtime", type=Path, required=True, help="folder made by pygame-runtime")
+    game.add_argument("--sdl-library", type=Path, required=True)
+    game.add_argument("--sdl-include", type=Path, required=True)
+    game.add_argument("--sdl-java", type=Path, required=True)
+    game.add_argument("--sysroot", type=Path, required=True)
+    game.add_argument("--android-jar", type=Path)
+    game.add_argument("--output", type=Path, required=True)
+    game.add_argument("--entry", help="script to run (default: main.py or the file with a __main__ guard)")
+    game.add_argument("--name")
+    game.add_argument("--keystore", type=Path)
     rpg = commands.add_parser("rpgmaker", help="package an RPG Maker MV/MZ game (www/ folder) into an APK with a WebView")
     rpg.add_argument("source", type=Path)
     rpg.add_argument("--android-jar", type=Path, required=True)
@@ -131,6 +146,8 @@ def main(argv=None) -> int:
             engine = detect_engine(args.source)
             if engine is None:
                 raise ValueError("no supported game engine found; for C/C++ projects use transmute")
+            if engine["engine"] == "pygame":
+                raise ValueError("pygame project detected: use 'fca pygame-runtime' once, then 'fca pygame' (see the README)")
             if engine["engine"] == "rpgmaker":
                 jar = args.android_jar or find_android_jar()
                 if jar is None:
@@ -141,6 +158,16 @@ def main(argv=None) -> int:
                     raise ValueError(f"Ren'Py {engine['version'] or ''}".strip() + " detected: pass --template (APK of the same version) and --sdk")
                 apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
             print(f"{engine['engine']}: {apk}")
+            return 0
+        if args.command == "pygame-runtime":
+            print(pygame.prepare_runtime(args.pygame_build, args.output))
+            return 0
+        if args.command == "pygame":
+            jar = args.android_jar or find_android_jar()
+            if jar is None:
+                raise ValueError("android.jar not found: pass --android-jar or set ANDROID_HOME")
+            print(pygame.package(args.source, args.runtime, args.sdl_library, args.sdl_include, args.sdl_java,
+                                 args.sysroot, jar, args.output, args.name, args.entry, args.keystore))
             return 0
         if args.command == "rpgmaker":
             print(f"APK: {rpgmaker.package(args.source, args.android_jar, args.output, args.name, args.keystore)}")

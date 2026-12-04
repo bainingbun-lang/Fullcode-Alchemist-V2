@@ -3,9 +3,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from fca.engines import renpy, rpgmaker
+from fca.engines import pygame, renpy, rpgmaker
 
-DETECTORS = (rpgmaker.detect, renpy.detect)
+DETECTORS = (rpgmaker.detect, renpy.detect, pygame.detect)
 
 
 def detect_engine(source: Path) -> dict | None:
