@@ -149,7 +149,10 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     _sdl_header_alias(generated / "SDL2", (sdl_include, *map(Path, extra_includes), gfx_include,
                                            sdl_include.parent.parent / "include-config-release/SDL2"))
     compat = generated / "fca_compat.h"
-    compat.write_text(compat_header())
+    compat_text = compat_header()
+    if win32_shim and (Path(win32_shim).resolve() / "include/fca_win32_memory.h").is_file():
+        compat_text += '#if defined(_WIN32)\n#include "fca_win32_memory.h"\n#endif\n'
+    compat.write_text(compat_text)
     stdio_source = generated / "fca_stdio_log.c"
     stdio_source.write_text(_stdio_log_source())
     extra_sources = (*extra_sources, stdio_source)
