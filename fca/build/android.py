@@ -97,8 +97,9 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
     for extra in extra_sources:
         if not Path(extra).is_file() or Path(extra).suffix.lower() not in _CXX_SUFFIXES | {".c"}:
             raise ValueError(f"Extra source must be an existing C or C++ file: {extra}")
-    if win32_shim:
-        shim = Path(win32_shim).resolve()
+    shim = Path(win32_shim).resolve() if win32_shim else None
+    shim_sources = []
+    if shim:
         shim_sources = sorted((shim / "src").glob("*.cpp"))
         if not (shim / "include/windows.h").is_file() or not shim_sources:
             raise ValueError(f"Win32 compatibility layer not found in {shim}")
@@ -150,7 +151,7 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
                                            sdl_include.parent.parent / "include-config-release/SDL2"))
     compat = generated / "fca_compat.h"
     compat_text = compat_header()
-    if win32_shim and (Path(win32_shim).resolve() / "include/fca_win32_memory.h").is_file():
+    if shim and (shim / "include/fca_win32_memory.h").is_file():
         compat_text += '#if defined(_WIN32)\n#include "fca_win32_memory.h"\n#endif\n'
     compat.write_text(compat_text)
     stdio_source = generated / "fca_stdio_log.c"
@@ -169,19 +170,26 @@ def build_android(workspace: Path, *, output: Path, sdl_library: Path,
             adapted[relative] = count
     (logs / "shaders.json").write_text(json.dumps(adapted, indent=2, sort_keys=True) + "\n")
     cxx = Path(shutil.which("clang++") or "clang++")
-    uses_cxx = any(Path(name).suffix.lower() in _CXX_SUFFIXES for name in target["sources"])
+    uses_cxx = False
     include_dirs = [root / item for item in target["include_dirs"]]
     include_dirs.extend((generated, *map(Path, extra_includes), sdl_include, gfx_include,
                          sdl_include.parent.parent / "include-config-release/SDL2"))
     objects = []
     for index, relative in enumerate([*target["sources"], *map(str, extra_sources)]):
         obj = build / f"source-{index:03}.o"
-        is_cxx = Path(relative).suffix.lower() in _CXX_SUFFIXES
+        path = Path(relative)
+        is_cxx = path.suffix.lower() in _CXX_SUFFIXES
+        uses_cxx |= is_cxx
+        source_defines = defines
+        if path in shim_sources:
+            source_defines = tuple(
+                name for name in defines if name.partition("=")[0] not in {"_WIN32", "WIN32"}
+            )
         compiler = ["ccache", str(cxx if is_cxx else cc)] if shutil.which("ccache") else [str(cxx if is_cxx else cc)]
         command = [*compiler, f"--target={abi}", f"--sysroot={sysroot}", "-std=c++17" if is_cxx else "-std=c17",
-                   "-fPIC", "-O2", "-Wall", "-Wextra", "-include", str(compat), *(f"-D{name}" for name in defines)]
+                   "-fPIC", "-O2", "-Wall", "-Wextra", "-include", str(compat), *(f"-D{name}" for name in source_defines)]
         command.extend(f"-I{path}" for path in include_dirs)
-        command.extend(("-c", str(root / relative), "-o", str(obj)))
+        command.extend(("-c", str(root / path), "-o", str(obj)))
         run(f"compile-{index:03}", command)
         objects.append(obj)
 
