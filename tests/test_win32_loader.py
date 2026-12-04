@@ -18,7 +18,7 @@ class Win32LoaderTests(unittest.TestCase):
 extern "C" void observe_constructor(int);
 extern "C" int loaded_value() { return 73; }
 __attribute__((constructor)) static void on_load() { observe_constructor(GetModuleHandleA("kernel32.dll") != nullptr); }
-__attribute__((destructor)) static void on_unload() { observe_constructor(GetModuleHandleW(u"user32.dll") != nullptr); }
+__attribute__((destructor)) static void on_unload() { observe_constructor(GetModuleHandleW(L"user32.dll") != nullptr); }
 ''', encoding="utf-8")
             (root / "loader_test.cpp").write_text(r'''
 #include <cassert>
@@ -40,7 +40,7 @@ int main(int argc, char **argv) {
     assert(!GetProcAddress(nullptr, "host_value"));
     assert(!GetProcAddress(main_module, "missing_symbol"));
     for (const char *dll : {"winmm.dll", "kernel32", "user32.dll", "gdi32"}) assert(GetModuleHandleA(dll));
-    auto winmm = GetModuleHandleW(u"winmm.dll");
+    auto winmm = GetModuleHandleW(L"winmm.dll");
     auto get_time = reinterpret_cast<DWORD (*)()>(GetProcAddress(winmm, "timeGetTime"));
     assert(get_time);
     get_time();
@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
     auto module = LoadLibraryA(argv[1]);
     assert(module && constructor_calls == 1 && GetModuleHandleA("loadprobe.dll") == module);
     assert(reinterpret_cast<int (*)()>(GetProcAddress(module, "loaded_value"))() == 73);
-    auto wide = LoadLibraryW(u"loadprobe");
+    auto wide = LoadLibraryW(L"loadprobe");
     assert(wide == module && FreeLibrary(wide));
     assert(FreeLibrary(module) && constructor_calls == 2 && !GetModuleHandleA("loadprobe.dll"));
     assert(timeEndPeriod(1) == 97);
@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
             plugin = subprocess.run([CLANGXX, "-std=c++17", "-U__ANDROID__", "-shared", "-fPIC", "-I", str(WIN32_DIR / "include"), str(root / "libloadprobe.so.cpp"), "-o", str(root / "libloadprobe.so")], capture_output=True, text=True, timeout=30)
             self.assertEqual(plugin.returncode, 0, plugin.stderr)
             executable = root / "loader_test"
-            build = subprocess.run([CLANGXX, "-std=c++17", "-U__ANDROID__", "-rdynamic", "-I", str(WIN32_DIR / "include"), str(root / "loader_test.cpp"), str(WIN32_DIR / "src" / "win32_loader.cpp"), str(WIN32_DIR / "src" / "win32_winmm.cpp"), "-ldl", "-o", str(executable)], capture_output=True, text=True, timeout=40)
+            build = subprocess.run([CLANGXX, "-std=c++17", "-U__ANDROID__", "-rdynamic", "-I", str(WIN32_DIR / "include"), str(root / "loader_test.cpp"), str(WIN32_DIR / "src" / "win32_loader.cpp"), str(WIN32_DIR / "src" / "win32_text.cpp"), str(WIN32_DIR / "src" / "win32_error.cpp"), str(WIN32_DIR / "src" / "win32_winmm.cpp"), "-ldl", "-o", str(executable)], capture_output=True, text=True, timeout=40)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run([str(executable), "loadprobe"], env={**os.environ, "LD_LIBRARY_PATH": directory}, capture_output=True, text=True, timeout=15)
             self.assertEqual(run.returncode, 0, run.stderr)

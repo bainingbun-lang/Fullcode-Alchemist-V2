@@ -25,28 +25,15 @@ HINSTANCE__ main_module{1};
 std::mutex builtin_mutex;
 
 std::string utf8(LPCWSTR input) {
-    std::string output;
-    for (size_t i = 0; input[i]; ++i) {
-        uint32_t code = input[i];
-        if (code >= 0xd800 && code <= 0xdbff && input[i + 1] >= 0xdc00 && input[i + 1] <= 0xdfff) {
-            code = 0x10000 + ((code - 0xd800) << 10) + (input[++i] - 0xdc00);
-        }
-        if (code < 0x80) {
-            output.push_back(static_cast<char>(code));
-        } else if (code < 0x800) {
-            output.push_back(static_cast<char>(0xc0 | (code >> 6)));
-            output.push_back(static_cast<char>(0x80 | (code & 0x3f)));
-        } else if (code < 0x10000) {
-            output.push_back(static_cast<char>(0xe0 | (code >> 12)));
-            output.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | (code & 0x3f)));
-        } else {
-            output.push_back(static_cast<char>(0xf0 | (code >> 18)));
-            output.push_back(static_cast<char>(0x80 | ((code >> 12) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3f)));
-            output.push_back(static_cast<char>(0x80 | (code & 0x3f)));
-        }
+    const INT size = WideCharToMultiByte(CP_UTF8, 0, input, -1, nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
     }
+    std::string output(static_cast<size_t>(size), '\0');
+    if (!WideCharToMultiByte(CP_UTF8, 0, input, -1, output.data(), size, nullptr, nullptr)) {
+        return {};
+    }
+    output.pop_back();
     return output;
 }
 

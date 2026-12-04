@@ -14,22 +14,9 @@ bool supported_code_page(UINT codePage) {
     return codePage == CP_UTF8 || codePage == CP_ACP;
 }
 
-void append_utf16(std::u16string &output, char32_t value) {
-    if (value <= 0xffff) {
-        output.push_back(static_cast<char16_t>(value));
-        return;
-    }
-    value -= 0x10000;
-    output.push_back(static_cast<char16_t>(0xd800 + (value >> 10)));
-    output.push_back(static_cast<char16_t>(0xdc00 + (value & 0x3ff)));
-}
-
-std::u16string utf8_to_utf16(LPCSTR input, INT inputLength) {
-    const size_t byteCount = inputLength == -1
-        ? std::char_traits<char>::length(input) + 1
-        : static_cast<size_t>(inputLength);
+std::wstring utf8_to_wide(LPCSTR input, size_t byteCount, bool rejectInvalid, bool &valid) {
     const auto *bytes = reinterpret_cast<const unsigned char *>(input);
-    std::u16string output;
+    std::wstring output;
     output.reserve(byteCount);
     for (size_t offset = 0; offset < byteCount;) {
         const unsigned char lead = bytes[offset];
@@ -52,24 +39,28 @@ std::u16string utf8_to_utf16(LPCSTR input, INT inputLength) {
             value = lead & 0x07;
             minimum = 0x10000;
         }
-        bool valid = sequenceLength != 0 && offset + sequenceLength <= byteCount;
-        for (size_t index = 1; valid && index < sequenceLength; ++index) {
+        bool sequenceValid = sequenceLength != 0 && offset + sequenceLength <= byteCount;
+        for (size_t index = 1; sequenceValid && index < sequenceLength; ++index) {
             const unsigned char continuation = bytes[offset + index];
             if ((continuation & 0xc0) != 0x80) {
-                valid = false;
+                sequenceValid = false;
             } else {
                 value = (value << 6) | (continuation & 0x3f);
             }
         }
-        if (valid && (value < minimum || value > 0x10ffff ||
-                      (value >= 0xd800 && value <= 0xdfff))) {
-            valid = false;
+        if (sequenceValid && (value < minimum || value > 0x10ffff ||
+                              (value >= 0xd800 && value <= 0xdfff))) {
+            sequenceValid = false;
         }
-        if (!valid) {
+        if (!sequenceValid) {
+            valid = false;
+            if (rejectInvalid) {
+                return {};
+            }
             value = replacement_character;
             sequenceLength = 1;
         }
-        append_utf16(output, value);
+        output.push_back(static_cast<WCHAR>(value));
         offset += sequenceLength;
     }
     return output;
@@ -93,28 +84,31 @@ void append_utf8(std::string &output, char32_t value) {
     }
 }
 
-std::string utf16_to_utf8(LPCWSTR input, INT inputLength) {
-    const size_t unitCount = inputLength == -1
-        ? std::char_traits<WCHAR>::length(input) + 1
-        : static_cast<size_t>(inputLength);
+std::string wide_to_utf8(LPCWSTR input, size_t characterCount, bool rejectInvalid, bool &valid) {
     std::string output;
-    output.reserve(unitCount * 2);
-    for (size_t offset = 0; offset < unitCount; ++offset) {
-        char32_t value = input[offset];
-        if (value >= 0xd800 && value <= 0xdbff) {
-            if (offset + 1 < unitCount && input[offset + 1] >= 0xdc00 &&
-                input[offset + 1] <= 0xdfff) {
-                value = 0x10000 + ((value - 0xd800) << 10) +
-                    (input[++offset] - 0xdc00);
-            } else {
-                value = replacement_character;
+    output.reserve(characterCount * 2);
+    for (size_t offset = 0; offset < characterCount; ++offset) {
+        char32_t value = static_cast<char32_t>(input[offset]);
+        if (value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) {
+            valid = false;
+            if (rejectInvalid) {
+                return {};
             }
-        } else if (value >= 0xdc00 && value <= 0xdfff) {
             value = replacement_character;
         }
         append_utf8(output, value);
     }
     return output;
+}
+
+size_t input_size(LPCSTR input, INT length) {
+    return length == -1 ? std::char_traits<char>::length(input) + 1
+                        : static_cast<size_t>(length);
+}
+
+size_t input_size(LPCWSTR input, INT length) {
+    return length == -1 ? std::char_traits<WCHAR>::length(input) + 1
+                        : static_cast<size_t>(length);
 }
 
 }
@@ -127,7 +121,8 @@ INT MultiByteToWideChar(UINT codePage, DWORD, LPCSTR input, INT inputLength,
         SetLastError(error_invalid_parameter);
         return 0;
     }
-    const std::u16string converted = utf8_to_utf16(input, inputLength);
+    bool valid = true;
+    const auto converted = utf8_to_wide(input, input_size(input, inputLength), false, valid);
     if (!output || outputLength == 0) {
         return static_cast<INT>(converted.size());
     }
@@ -145,7 +140,8 @@ INT WideCharToMultiByte(UINT codePage, DWORD, LPCWSTR input, INT inputLength,
         SetLastError(error_invalid_parameter);
         return 0;
     }
-    const std::string converted = utf16_to_utf8(input, inputLength);
+    bool valid = true;
+    const auto converted = wide_to_utf8(input, input_size(input, inputLength), false, valid);
     if (!output || outputLength == 0) {
         return static_cast<INT>(converted.size());
     }
@@ -162,8 +158,9 @@ FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode) {
         SetLastError(error_invalid_parameter);
         return nullptr;
     }
-    const std::string nativeFileName = utf16_to_utf8(fileName, -1);
-    const std::string nativeMode = utf16_to_utf8(mode, -1);
+    bool valid = true;
+    const std::string nativeFileName = wide_to_utf8(fileName, input_size(fileName, -1), false, valid);
+    const std::string nativeMode = wide_to_utf8(mode, input_size(mode, -1), false, valid);
     return std::fopen(nativeFileName.c_str(), nativeMode.c_str());
 }
 
@@ -172,7 +169,8 @@ BOOL DeleteFileW(LPCWSTR fileName) {
         SetLastError(error_invalid_parameter);
         return FALSE;
     }
-    const std::string nativeFileName = utf16_to_utf8(fileName, -1);
+    bool valid = true;
+    const std::string nativeFileName = wide_to_utf8(fileName, input_size(fileName, -1), false, valid);
     return unlink(nativeFileName.c_str()) == 0 ? TRUE : FALSE;
 }
 

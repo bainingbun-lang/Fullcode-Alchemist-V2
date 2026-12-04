@@ -78,10 +78,10 @@ int main() {
     SDL_SetMainReady();
     assert(GetModuleHandleA(nullptr) == GetModuleHandleW(nullptr));
     assert(GetModuleHandleW(nullptr));
-    assert(!CreateWindowExW(0, u"Missing", nullptr, 0, 0, 0, 10, 10,
+    assert(!CreateWindowExW(0, L"Missing", nullptr, 0, 0, 0, 10, 10,
                             nullptr, nullptr, nullptr, nullptr));
 
-    std::u16string class_name = u"Window class";
+    std::wstring class_name = L"Window class";
     WNDCLASSW definition{};
     definition.lpfnWndProc = procedure;
     definition.lpszClassName = class_name.c_str();
@@ -89,7 +89,7 @@ int main() {
     assert(!RegisterClassW(&definition));
     class_name[0] = u'D';
 
-    HWND window = CreateWindowExW(0, u"Window class", u"Prueba ñ", WS_VISIBLE | WS_THICKFRAME,
+    HWND window = CreateWindowExW(0, L"Window class", L"Prueba ñ", WS_VISIBLE | WS_THICKFRAME,
                                   CW_USEDEFAULT, CW_USEDEFAULT, 320, 240,
                                   nullptr, nullptr, nullptr, nullptr);
     assert(IsWindow(window));
@@ -100,7 +100,7 @@ int main() {
     assert(SDL_GetWindowFlags(record->sdl) & SDL_WINDOW_HIDDEN);
     assert(SDL_GetWindowFlags(record->sdl) & SDL_WINDOW_RESIZABLE);
     assert(std::string(SDL_GetWindowTitle(record->sdl)) == u8"Prueba ñ");
-    assert(SetWindowTextW(window, u"Nuevo 🍊"));
+    assert(SetWindowTextW(window, L"Nuevo 🍊"));
     assert(std::string(SDL_GetWindowTitle(record->sdl)) == u8"Nuevo 🍊");
 
     RECT rect{};
@@ -114,7 +114,7 @@ int main() {
     assert(SetWindowLongPtrW(window, GWLP_USERDATA, 27) == 0);
     assert(GetWindowLongPtrW(window, GWLP_USERDATA) == 27);
     assert(GetWindowLongPtrW(window, GWLP_WNDPROC) == reinterpret_cast<INT_PTR>(procedure));
-    assert(!UnregisterClassW(u"Window class", nullptr));
+    assert(!UnregisterClassW(L"Window class", nullptr));
 
     assert(!ShowWindow(window, SW_SHOW));
     assert(ShowWindow(window, SW_HIDE));
@@ -179,7 +179,7 @@ int main() {
     const std::vector<UINT> expected{
         WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONDOWN,
         WM_MBUTTONUP, WM_KEYDOWN, WM_MOUSEWHEEL, WM_KEYUP, WM_KEYDOWN, WM_KEYUP,
-        WM_KEYDOWN, WM_CHAR, WM_CHAR, WM_CHAR, WM_SIZE, WM_SETFOCUS, WM_ACTIVATE,
+        WM_KEYDOWN, WM_CHAR, WM_CHAR, WM_SIZE, WM_SETFOCUS, WM_ACTIVATE,
         WM_KILLFOCUS, WM_ACTIVATE, WM_PAINT, WM_CLOSE, WM_QUIT,
     };
     for (auto next : expected) {
@@ -213,20 +213,20 @@ int main() {
 #endif
     assert(received[12].wparam == VK_NUMPAD0 && received[13].wparam == VK_NUMPAD0);
     assert(received[14].wparam == VK_F12);
-    assert(received[15].wparam == u'é' && received[16].wparam == 0xd83c && received[17].wparam == 0xdf4a);
-    assert(received[18].wparam == SIZE_RESTORED && received[18].lparam == MAKELONG(400, 300));
-    assert(received[20].wparam == WA_ACTIVE && received[22].wparam == WA_INACTIVE);
+    assert(received[15].wparam == L'é' && received[16].wparam == 0x1f34a);
+    assert(received[17].wparam == SIZE_RESTORED && received[17].lparam == MAKELONG(400, 300));
+    assert(received[19].wparam == WA_ACTIVE && received[21].wparam == WA_INACTIVE);
     assert(!IsWindow(window) && !PostMessageW(window, WM_PAINT, 0, 0));
-    assert(UnregisterClassW(u"Window class", nullptr));
+    assert(UnregisterClassW(L"Window class", nullptr));
 
     WNDCLASSEXW extended{};
     extended.cbSize = sizeof(extended);
     extended.lpfnWndProc = procedure;
-    extended.lpszClassName = u"Extended";
+    extended.lpszClassName = L"Extended";
     assert(RegisterClassExW(&extended));
-    HWND first = CreateWindowExW(0, u"Extended", nullptr, 0, 0, 0, 100, 100,
+    HWND first = CreateWindowExW(0, L"Extended", nullptr, 0, 0, 0, 100, 100,
                                  nullptr, nullptr, nullptr, nullptr);
-    HWND second = CreateWindowExW(0, u"Extended", nullptr, 0, 0, 0, 100, 100,
+    HWND second = CreateWindowExW(0, L"Extended", nullptr, 0, 0, 0, 100, 100,
                                   nullptr, nullptr, nullptr, nullptr);
     assert(IsWindow(first) && IsWindow(second));
     assert(PostMessageW(nullptr, WM_USER, 4, 7));
@@ -251,7 +251,7 @@ int main() {
     assert(message.message == WM_QUIT && message.wParam == 42);
     assert(GetMessageW(&message, nullptr, WM_USER, WM_USER) == FALSE);
     assert(!PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE));
-    assert(UnregisterClassW(u"Extended", nullptr));
+    assert(UnregisterClassW(L"Extended", nullptr));
     SDL_Quit();
 }
 '''
@@ -278,6 +278,8 @@ class Win32WindowTests(unittest.TestCase):
                     str(WIN32_DIR / "src"),
                     str(source),
                     str(WIN32_DIR / "src" / "win32_window.cpp"),
+                    str(WIN32_DIR / "src" / "win32_text.cpp"),
+                    str(WIN32_DIR / "src" / "win32_error.cpp"),
                     str(WIN32_DIR / "src" / "win32_loader.cpp"),
                     *flags,
                     "-ldl",

@@ -59,7 +59,7 @@ struct Brush {
 struct Font {
     INT height = 16;
     INT weight = FW_NORMAL;
-    std::u16string face;
+    std::wstring face;
 };
 
 Brush stock_brushes[] = {
@@ -619,7 +619,7 @@ HFONT CreateFontW(INT height, INT, INT, INT, INT weight, DWORD, DWORD, DWORD, DW
     const auto magnitude = height < 0 ? -height : height;
     try {
         return reinterpret_cast<HFONT>(store_object(
-            fonts, Font{magnitude ? magnitude : 16, weight, face ? face : u""}));
+            fonts, Font{magnitude ? magnitude : 16, weight, face ? face : L""}));
     } catch (const std::bad_alloc &) {
         return nullptr;
     }

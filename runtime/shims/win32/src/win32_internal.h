@@ -32,8 +32,8 @@ inline constexpr INT WHEEL_DELTA = 120;
 struct FcaWindow {
     SDL_Window *sdl = nullptr;
     WNDPROC procedure = nullptr;
-    std::u16string class_name;
-    std::u16string title;
+    std::wstring class_name;
+    std::wstring title;
     int client_width = 0;
     int client_height = 0;
     bool visible = false;

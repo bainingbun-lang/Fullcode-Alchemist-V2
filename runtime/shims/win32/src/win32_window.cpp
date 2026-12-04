@@ -12,7 +12,7 @@ namespace {
 
 struct RegisteredClass {
     WNDCLASSW definition;
-    std::u16string menu_name;
+    std::wstring menu_name;
     ATOM atom;
 };
 
@@ -39,13 +39,7 @@ constexpr KeyMapping special_keys[] = {
     {SDLK_KP_PERIOD, VK_DECIMAL}, {SDLK_KP_DIVIDE, VK_DIVIDE},
 };
 
-#if SDL_BYTEORDER == SDL_LIL_ENDIAN
-constexpr auto utf16 = "UTF-16LE";
-#else
-constexpr auto utf16 = "UTF-16BE";
-#endif
-
-std::map<std::u16string, RegisteredClass> classes;
+std::map<std::wstring, RegisteredClass> classes;
 std::vector<std::shared_ptr<FcaWindow>> windows;
 std::deque<MSG> messages;
 std::mutex queue_mutex;
@@ -92,12 +86,17 @@ HWND event_window(Uint32 id) {
     return entry == windows.end() ? nullptr : handle(entry->get());
 }
 
-std::string to_utf8(const std::u16string &text) {
-    const auto size = (text.size() + 1) * sizeof(WCHAR);
-    std::unique_ptr<char, decltype(&SDL_free)> converted(
-        SDL_iconv_string("UTF-8", utf16, reinterpret_cast<const char *>(text.c_str()), size),
-        SDL_free);
-    return converted ? converted.get() : std::string{};
+std::string to_utf8(const std::wstring &text) {
+    const INT size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    if (size <= 0) {
+        return {};
+    }
+    std::string converted(static_cast<size_t>(size), '\0');
+    if (!WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, converted.data(), size, nullptr, nullptr)) {
+        return {};
+    }
+    converted.pop_back();
+    return converted;
 }
 
 MSG make_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -217,18 +216,16 @@ void post_text(const SDL_TextInputEvent &event) {
     if (!window) {
         return;
     }
-    std::unique_ptr<char, decltype(&SDL_free)> converted(
-        SDL_iconv_string(utf16, "UTF-8", event.text, SDL_strlen(event.text) + 1), SDL_free);
-    if (!converted) {
+    const INT count = MultiByteToWideChar(CP_UTF8, 0, event.text, -1, nullptr, 0);
+    if (count <= 1) {
         return;
     }
-    for (const char *bytes = converted.get(); ; bytes += sizeof(WCHAR)) {
-        WCHAR unit;
-        SDL_memcpy(&unit, bytes, sizeof(unit));
-        if (!unit) {
-            break;
-        }
-        PostMessageW(window, WM_CHAR, unit, 0);
+    std::wstring converted(static_cast<size_t>(count), L'\0');
+    if (!MultiByteToWideChar(CP_UTF8, 0, event.text, -1, converted.data(), count)) {
+        return;
+    }
+    for (INT index = 0; index + 1 < count; ++index) {
+        PostMessageW(window, WM_CHAR, static_cast<WPARAM>(converted[index]), 0);
     }
 }
 
@@ -418,7 +415,7 @@ HWND CreateWindowExW(DWORD, LPCWSTR class_name, LPCWSTR window_name, DWORD style
 
     auto entry = std::make_shared<FcaWindow>();
     entry->class_name = class_name;
-    entry->title = window_name ? window_name : u"";
+    entry->title = window_name ? window_name : L"";
     entry->style = style;
     entry->procedure = registered->second.definition.lpfnWndProc;
 
@@ -585,7 +582,7 @@ BOOL SetWindowTextW(HWND window, LPCWSTR text) {
     if (!entry) {
         return FALSE;
     }
-    entry->title = text ? text : u"";
+    entry->title = text ? text : L"";
     SDL_SetWindowTitle(entry->sdl, to_utf8(entry->title).c_str());
     return TRUE;
 }
@@ -781,8 +778,8 @@ INT MessageBoxW(HWND window, LPCWSTR text, LPCWSTR caption, UINT type) {
     }
     auto *entry = fca_window(window);
     auto *parent = entry ? entry->sdl : nullptr;
-    const auto message = to_utf8(text ? text : u"");
-    const auto title = to_utf8(caption ? caption : u"");
+    const auto message = to_utf8(text ? text : L"");
+    const auto title = to_utf8(caption ? caption : L"");
     Uint32 flags = SDL_MESSAGEBOX_INFORMATION;
     switch (type & 0xf0) {
         case MB_ICONERROR: flags = SDL_MESSAGEBOX_ERROR; break;

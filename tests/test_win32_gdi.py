@@ -121,14 +121,14 @@ void test_brushes_and_text(HWND window, HDC dc) {
     assert(DeleteObject(brush));
     assert(SelectObject(dc, hollow) == GetStockObject(0));
 
-    HFONT font = CreateFontW(-12, 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, u"Test");
+    HFONT font = CreateFontW(-12, 0, 0, 0, FW_BOLD, 0, 0, 0, 0, 0, 0, 0, 0, L"Test");
     assert(font && SelectObject(dc, font) == GetStockObject(13));
     assert(GetStockObject(13) == GetStockObject(17));
     SIZE extent{};
-    assert(GetTextExtentPoint32W(dc, u"Aé", 2, &extent) && extent.cx == 12 && extent.cy == 12);
+    assert(GetTextExtentPoint32W(dc, L"Aé", 2, &extent) && extent.cx == 12 && extent.cy == 12);
     assert(SetBkMode(dc, TRANSPARENT) == OPAQUE);
     assert(SetTextColor(dc, red) == RGB(0, 0, 0));
-    assert(TextOutW(dc, 1, 7, u"Aé", 2));
+    assert(TextOutW(dc, 1, 7, L"Aé", 2));
     for (int left : {1, 7}) {
         int ink = 0;
         for (int y = 7; y < 19; ++y) {
@@ -141,19 +141,19 @@ void test_brushes_and_text(HWND window, HDC dc) {
         assert(ink > 0 && ink < 72);
     }
     assert(SetBkMode(dc, OPAQUE) == TRANSPARENT);
-    assert(TextOutW(dc, 13, 7, u" ", 1));
+    assert(TextOutW(dc, 13, 7, L" ", 1));
     assert(surface_pixel(window, 13, 7) == RGB(192, 192, 192));
     assert(DeleteObject(font));
-    assert(GetTextExtentPoint32W(dc, u"A", 1, &extent) && extent.cx == 8 && extent.cy == 16);
+    assert(GetTextExtentPoint32W(dc, L"A", 1, &extent) && extent.cx == 8 && extent.cy == 16);
 }
 
 int main() {
     SDL_SetMainReady();
     WNDCLASSW definition{};
     definition.lpfnWndProc = DefWindowProcW;
-    definition.lpszClassName = u"GDI";
+    definition.lpszClassName = L"GDI";
     assert(RegisterClassW(&definition));
-    HWND window = CreateWindowExW(0, u"GDI", u"GDI", 0, 0, 0, 32, 24,
+    HWND window = CreateWindowExW(0, L"GDI", L"GDI", 0, 0, 0, 32, 24,
                                   nullptr, nullptr, nullptr, nullptr);
     assert(window);
     assert(!GetDC(nullptr));
@@ -167,7 +167,7 @@ int main() {
     assert(ReleaseDC(window, dc) == 1);
     assert(DestroyWindow(window));
     assert(GdiFlush());
-    assert(UnregisterClassW(u"GDI", nullptr));
+    assert(UnregisterClassW(L"GDI", nullptr));
     SDL_Quit();
 }
 '''
@@ -198,6 +198,8 @@ class Win32GdiTests(unittest.TestCase):
                     "win32_internal.h",
                     str(source),
                     str(WIN32_DIR / "src" / "win32_window.cpp"),
+                    str(WIN32_DIR / "src" / "win32_text.cpp"),
+                    str(WIN32_DIR / "src" / "win32_error.cpp"),
                     str(WIN32_DIR / "src" / "win32_gdi.cpp"),
                     *flags,
                     "-o",

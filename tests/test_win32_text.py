@@ -17,13 +17,13 @@ TEXT_TEST = r'''
 
 void test_wide_conversion() {
     const char utf8[] = u8"Aé 😀";
-    const WCHAR expected[] = u"Aé 😀";
-    constexpr INT wideCount = 6;
+    const WCHAR expected[] = L"Aé 😀";
+    constexpr INT wideCount = 5;
     assert(MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0) == wideCount);
     WCHAR wide[wideCount]{};
     assert(MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, wideCount) == wideCount);
     assert(std::char_traits<WCHAR>::compare(wide, expected, wideCount) == 0);
-    assert(wide[3] == 0xd83d && wide[4] == 0xde00 && wide[5] == 0);
+    assert(wide[3] == 0x1f600 && wide[4] == 0);
     assert(MultiByteToWideChar(CP_ACP, 0, utf8, -1, wide, 0) == wideCount);
 
     WCHAR small[2]{};
@@ -38,7 +38,7 @@ void test_wide_conversion() {
 
 void test_narrow_conversion() {
     const char utf8[] = u8"Aé 😀";
-    const WCHAR wide[] = u"Aé 😀";
+    const WCHAR wide[] = L"Aé 😀";
     constexpr INT byteCount = 9;
     assert(WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr) == byteCount);
     char narrow[byteCount]{};
@@ -48,7 +48,7 @@ void test_narrow_conversion() {
     assert(WideCharToMultiByte(CP_ACP, 0, wide, -1, narrow, 0,
                               nullptr, nullptr) == byteCount);
     char exact[byteCount - 1]{};
-    assert(WideCharToMultiByte(CP_UTF8, 0, wide, 5, exact, sizeof(exact),
+    assert(WideCharToMultiByte(CP_UTF8, 0, wide, 4, exact, sizeof(exact),
                               nullptr, nullptr) == byteCount - 1);
     assert(std::memcmp(exact, utf8, sizeof(exact)) == 0);
 
@@ -57,9 +57,9 @@ void test_narrow_conversion() {
     assert(WideCharToMultiByte(CP_UTF8, 0, wide, -1, small, sizeof(small),
                               nullptr, nullptr) == 0);
     assert(GetLastError() == 122);
-    const WCHAR unpaired[] = {0xd800};
+    const WCHAR invalid[] = {0x110000};
     char replacement[3]{};
-    assert(WideCharToMultiByte(CP_UTF8, 0, unpaired, 1, replacement, 3,
+    assert(WideCharToMultiByte(CP_UTF8, 0, invalid, 1, replacement, 3,
                               nullptr, nullptr) == 3);
     assert(std::memcmp(replacement, "\xef\xbf\xbd", 3) == 0);
 }
@@ -71,10 +71,10 @@ void test_unicode_files(const char *directory) {
     assert(MultiByteToWideChar(CP_UTF8, 0, nativePath.c_str(), -1,
                               path.data(), pathSize) == pathSize);
     const char payload[] = "contenido";
-    FILE *output = _wfopen(path.data(), u"wb");
+    FILE *output = _wfopen(path.data(), L"wb");
     assert(output && std::fwrite(payload, 1, sizeof(payload) - 1, output) == sizeof(payload) - 1);
     assert(std::fclose(output) == 0);
-    FILE *input = _wfopen(path.data(), u"rb");
+    FILE *input = _wfopen(path.data(), L"rb");
     char readback[sizeof(payload)]{};
     assert(input && std::fread(readback, 1, sizeof(payload) - 1, input) == sizeof(payload) - 1);
     assert(std::strcmp(readback, payload) == 0);
