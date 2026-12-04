@@ -729,6 +729,10 @@ DWORD GetLastError();
 void SetLastError(DWORD error);
 HANDLE CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stackSize,
                     LPTHREAD_START_ROUTINE startAddress, LPVOID argument, DWORD flags, LPDWORD threadId);
+HANDLE CreateEventW(LPSECURITY_ATTRIBUTES attributes, BOOL manualReset, BOOL initialState, LPCWSTR name);
+HANDLE CreateEventA(LPSECURITY_ATTRIBUTES attributes, BOOL manualReset, BOOL initialState, LPCSTR name);
+BOOL SetEvent(HANDLE event);
+BOOL ResetEvent(HANDLE event);
 DWORD WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 BOOL CloseHandle(HANDLE handle);
 BOOL DeleteFileW(LPCWSTR fileName);
@@ -792,6 +796,7 @@ using LPCREATESTRUCT = LPCREATESTRUCTW;
 #define UnregisterClass UnregisterClassW
 #define CreateWindowEx CreateWindowExW
 #define CreateWindow CreateWindowW
+#define CreateEvent CreateEventW
 #define DefWindowProc DefWindowProcW
 #define PeekMessage PeekMessageW
 #define GetMessage GetMessageW
@@ -826,6 +831,7 @@ using LPCREATESTRUCT = LPCREATESTRUCTA;
 #define UnregisterClass UnregisterClassA
 #define CreateWindowEx CreateWindowExA
 #define CreateWindow CreateWindowA
+#define CreateEvent CreateEventA
 #define DefWindowProc DefWindowProcA
 #define PeekMessage PeekMessageA
 #define GetMessage GetMessageA
