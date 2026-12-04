@@ -12,7 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
-from fca.engines import renpy, rpgmaker
+from fca.engines import detect_engine, find_android_jar, renpy, rpgmaker
 from fca.cli.corpus import DEFAULT_CORPUS, read_build_args, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
@@ -73,6 +73,14 @@ def main(argv=None) -> int:
     renpy_command.add_argument("--output", type=Path, required=True)
     renpy_command.add_argument("--keystore", type=Path)
     renpy_command.add_argument("--name", help="app name (default: folder name); the package becomes org.fca.renpy.<name>")
+    port = commands.add_parser("port", help="detect a game engine (RPG Maker, Ren'Py) and package the project into an APK")
+    port.add_argument("source", type=Path)
+    port.add_argument("--output", type=Path, required=True)
+    port.add_argument("--name")
+    port.add_argument("--keystore", type=Path)
+    port.add_argument("--android-jar", type=Path, help="android.jar (default: found in the Android SDK)")
+    port.add_argument("--template", type=Path, help="Ren'Py only: APK of a game built with the same engine version")
+    port.add_argument("--sdk", type=Path, help="Ren'Py only: arm SDK of the same version")
     rpg = commands.add_parser("rpgmaker", help="package an RPG Maker MV/MZ game (www/ folder) into an APK with a WebView")
     rpg.add_argument("source", type=Path)
     rpg.add_argument("--android-jar", type=Path, required=True)
@@ -118,6 +126,21 @@ def main(argv=None) -> int:
         if args.command == "renpy":
             apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
             print(f"APK: {apk}")
+            return 0
+        if args.command == "port":
+            engine = detect_engine(args.source)
+            if engine is None:
+                raise ValueError("no supported game engine found; for C/C++ projects use transmute")
+            if engine["engine"] == "rpgmaker":
+                jar = args.android_jar or find_android_jar()
+                if jar is None:
+                    raise ValueError("android.jar not found: pass --android-jar or set ANDROID_HOME")
+                apk = rpgmaker.package(args.source, jar, args.output, args.name, args.keystore)
+            else:
+                if not args.template or not args.sdk:
+                    raise ValueError(f"Ren'Py {engine['version'] or ''}".strip() + " detected: pass --template (APK of the same version) and --sdk")
+                apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
+            print(f"{engine['engine']}: {apk}")
             return 0
         if args.command == "rpgmaker":
             print(f"APK: {rpgmaker.package(args.source, args.android_jar, args.output, args.name, args.keystore)}")
@@ -197,6 +220,7 @@ def main(argv=None) -> int:
         with tempfile.TemporaryDirectory(prefix="fca-analyze-") as temp:
             root = import_project(args.source, Path(temp) / "project", args.revision)
             result = analyze_project(root)
+        result["engine"] = detect_engine(args.source)
         json.dump(result, sys.stdout, indent=2, ensure_ascii=False)
         sys.stdout.write("\n")
         return 0
