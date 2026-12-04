@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import posixpath
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path, PureWindowsPath
@@ -311,7 +312,9 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
     cmake_file = next((text for path, text in files if path.name.lower() == "cmakelists.txt"), None)
     if cmake_file is not None:
         build_systems.append("CMake")
-    if any(path.name.lower() in ("makefile", "gnumakefile") for path, _ in files):
+    makefiles = [(path, text) for path, text in files if path.name.lower() in ("makefile", "gnumakefile")]
+    makefiles.sort(key=lambda item: (item[0].parent != root, item[0].as_posix()))
+    if makefiles:
         build_systems.append("Make")
 
     variables = {}
@@ -326,18 +329,33 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
                  "generated_headers": generated_headers}
         _cmake_directory(root, "", cmake_file, variables, cmake_texts, state, [], set())
 
-    makefile = next((text for path, text in files if path.parent == root and path.name.lower() in ("makefile", "gnumakefile")), None)
-    if cmake_file is None and makefile is not None:
-        known = {path.relative_to(root).as_posix() for path, _ in files}
-        made = analyze_make_project(makefile, known, make_vars)
-        for item in made["targets"]:
-            item["include_dirs"] = sorted({name for name in item["include_dirs"]
-                                           if (root / name).is_dir() and _inside_root(root, root / name)})
-            targets.append(item)
-        link_libraries.update(made["link_libraries"])
+    made_make_targets = False
+    if cmake_file is None:
+        known = [path.relative_to(root).as_posix() for path, _ in files]
+        for makefile_path, makefile_text in makefiles:
+            base = makefile_path.parent.relative_to(root).as_posix()
+            prefix = "" if base == "." else base + "/"
+            local_files = {posixpath.relpath(name, base) if base != "." else name for name in known}
+            made = analyze_make_project(makefile_text, local_files, make_vars)
+            for item in made["targets"]:
+                item["sources"] = sorted(posixpath.normpath(posixpath.join(prefix, source))
+                                          for source in item["sources"])
+                item["missing_objects"] = sorted(posixpath.normpath(posixpath.join(prefix, object_name))
+                                                  for object_name in item["missing_objects"])
+                include_dirs = set()
+                for name in item["include_dirs"]:
+                    relative = posixpath.normpath(posixpath.join(prefix, name))
+                    path = root / relative
+                    if path.is_dir() and _inside_root(root, path):
+                        include_dirs.add(relative)
+                item["include_dirs"] = sorted(include_dirs)
+                if not any(existing["name"] == item["name"] for existing in targets):
+                    targets.append(item)
+                    made_make_targets = True
+            link_libraries.update(made["link_libraries"])
 
     projects = sorted((path, text) for path, text in extras if path.suffix.lower() == ".vcxproj")
-    if cmake_file is None and makefile is None and projects:
+    if cmake_file is None and not made_make_targets and projects:
         build_systems.append("MSBuild")
         for project_path, text in projects:
             try:

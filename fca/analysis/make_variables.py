@@ -89,6 +89,8 @@ def _reference_value(reference: str, variables: dict[str, str]) -> str:
     value = variables.get(name, "")
     if suffix is None:
         return value
+    if "%" in suffix:
+        return _patsubst(suffix, replacement, value)
     return " ".join(
         word[:-len(suffix)] + replacement if word.endswith(suffix) else word
         for word in value.split()

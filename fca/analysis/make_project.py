@@ -31,6 +31,8 @@ def _clean_directory(path: str) -> str:
 
 
 def analyze_make_project(text: str, files: set[str], overrides: dict[str, str] | None = None) -> dict:
+    overrides = dict(overrides or {})
+    overrides.setdefault("UNAME_S", "Linux")
     variables = expand_make_variables(text, overrides, files)
     flags = _words(variables, _FLAG_SUFFIXES)
     defines = _unique(word[2:] for word in flags if word.startswith("-D") and len(word) > 2)

@@ -14,6 +14,12 @@ def resolve_make_objects(objects: list[str], files: set[str]) -> dict:
 
     for word in objects:
         object_path = _without_current_directory_prefix(word)
+        if object_path.endswith(_SOURCE_EXTENSIONS):
+            if object_path in available_files:
+                sources.add(object_path)
+            else:
+                missing.append(object_path)
+            continue
         if not object_path.endswith(".o"):
             continue
         source_stem = object_path[:-2]
