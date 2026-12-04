@@ -91,6 +91,11 @@ class WindowsBuildTests(unittest.TestCase):
         exe, _ = self.build(files, program="app")
         self.assertEqual(exe.name, "app.exe")
 
+    def test_builds_a_cmake_project_whose_target_has_no_definitions(self):
+        files = {"CMakeLists.txt": "project(app)\nadd_executable(app main.c)\n", "main.c": CONSOLE}
+        exe, _ = self.build(files)
+        self.assertEqual(exe.name, "app.exe")
+
     def test_c_and_cxx_sources_link_together(self):
         files = {"m.cpp": 'extern "C" int helper(void);\nint main() { return helper(); }\n', "h.c": "int helper(void) { return 0; }\n"}
         exe, info = self.build(files, sources=("m.cpp", "h.c"))

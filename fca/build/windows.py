@@ -152,11 +152,11 @@ def build_windows(workspace: Path, *, output: Path, program: str | None = None, 
         chosen = target["sources"]
         name = target["name"]
 
-    flags = ["-O2", *(f"-D{item}" for item in (*target["defines"], *defines))]
+    flags = ["-O2", *(f"-D{item}" for item in (*target.get("defines", []), *defines))]
     aliases = _include_aliases(root, cxx_compiler, output / "include-aliases")
     if aliases:
         flags.extend(("-idirafter", str(aliases)))
-    for relative in {str(Path(item).parent) for item in chosen} | set(target["include_dirs"]) | set(include_dirs):
+    for relative in {str(Path(item).parent) for item in chosen} | set(target.get("include_dirs", [])) | set(include_dirs):
         flags.append(f"-I{root / relative}")
     compat = output / "msvc-compat.h"
     compat.write_text(_MSVC_COMPAT)
