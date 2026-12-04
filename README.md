@@ -108,7 +108,15 @@ python -m fca port ./mi-juego --output mi-juego.apk --name "Mi juego"
 ```
 
 - **RPG Maker MV/MZ** (HTML5): la APK lleva un WebView en pantalla completa con una pequeña capa que imita `require`, `fs`, `path` y `nw.gui`, porque muchos plugins los llaman. Las partidas se guardan en `localStorage`. Probado con un proyecto MV de código abierto: llega a su menú principal en el teléfono. No se ha probado jugar, guardar ni el audio, ni juegos MZ o con recursos cifrados.
-- **Ren'Py** 8.x: hace falta el SDK arm de la misma versión y una APK de otro juego con ese motor como plantilla (`--sdk` y `--template`). Probado con el juego de ejemplo del SDK 8.6.1. Ren'Py 7 y anteriores (Python 2) no funcionan: el build de `rapt` con Gradle se cae en este teléfono.
+- **Ren'Py** (varias versiones): el motor tiene que ser el mismo en tres sitios, el juego, el SDK arm y una APK plantilla de otro juego con ese motor. FCA lee la versión de cada uno, busca el SDK y la plantilla que coinciden y se niega si no cuadran (con otra versión el juego se cierra). Las plantillas se registran una vez y los SDK se buscan en `~/.fca/renpy/sdk` o en la carpeta de `FCA_RENPY_SDK_ROOT`:
+
+  ```sh
+  python -m fca renpy-template add otro-juego-renpy.apk
+  python -m fca renpy-template list
+  python -m fca renpy ./mi-juego --output mi-juego.apk
+  ```
+
+  Si el juego no trae su versión, se pasa con `--engine-version 8.6.1`. Probado con 8.6.1: el juego de ejemplo del SDK llega a su menú en el teléfono. Hoy solo hay plantilla de esa versión; para otra hace falta una APK de un juego construido con ella, porque no he conseguido que Gradle (el `rapt` oficial) funcione en el teléfono. Ren'Py 7 y anteriores (Python 2) siguen sin funcionar.
 - **pygame**: la APK lleva Python 3.14 y pygame-ce dentro y arranca tu script con un lanzador en C. Necesita preparar una vez el entorno, compilando `pygame-ce` en Termux:
 
   ```sh
