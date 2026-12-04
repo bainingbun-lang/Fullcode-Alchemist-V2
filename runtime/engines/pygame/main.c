@@ -22,6 +22,10 @@ int main(int argc, char *argv[]) {
     setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
     setenv("HOME", files, 1);
     chdir(game);
+    snprintf(path, sizeof path, "%s/log.txt", root);
+    freopen(path, "w", stdout);
+    dup2(fileno(stdout), fileno(stderr));
+    setvbuf(stdout, NULL, _IOLBF, 0);
 
     PyConfig config;
     PyConfig_InitPythonConfig(&config);
