@@ -40,6 +40,19 @@ class RpgMakerEngineTests(unittest.TestCase):
         self.assertIn("assets/www/index.html", names)
         self.assertIn("assets/www/js/rpg_core.js", names)
 
+    def test_shim_goes_before_the_first_script(self):
+        page = '<html><body><script src="a.js"></script></body></html>'
+        self.assertIn('<script src="fca-node-shim.js"></script><script src="a.js">', rpgmaker.inject_shim(page))
+
+    def test_shim_is_appended_when_page_has_no_script(self):
+        self.assertTrue(rpgmaker.inject_shim("<html></html>").endswith('fca-node-shim.js"></script>'))
+
+    def test_manifest_lists_files_and_folders(self):
+        game = make_game(self.root / "g")
+        data = __import__("json").loads(rpgmaker.build_manifest(game / "www"))
+        self.assertIn("js/rpg_core.js", data["files"])
+        self.assertIn("js", data["dirs"])
+
     def test_manifest_escapes_the_label(self):
         self.assertEqual(rpgmaker._escape('A&B "x"'), "A&amp;B &quot;x&quot;")
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+SHIM = Path(__file__).resolve().parents[2] / "runtime" / "engines" / "rpgmaker" / "fca-node-shim.js"
 ACTIVITY = Path(__file__).resolve().parents[2] / "runtime" / "engines" / "rpgmaker" / "FcaWebActivity.java"
 CORE_FILES = ("js/rpg_core.js", "js/rmmz_core.js")
 STORED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".ogg", ".m4a", ".mp3", ".mp4", ".webm"}
@@ -56,6 +58,17 @@ def _web_files(root: Path):
             yield path, "assets/www/" + path.relative_to(root).as_posix()
 
 
+def build_manifest(root: Path) -> str:
+    files = {path.relative_to(root).as_posix(): 1 for path in root.rglob("*") if path.is_file()}
+    dirs = {parent: 1 for name in files for parent in (str(p) for p in Path(name).parents) if parent != "."}
+    return json.dumps({"files": files, "dirs": dirs})
+
+
+def inject_shim(index: str) -> str:
+    tag = '<script src="fca-node-shim.js"></script>'
+    return re.sub(r"<script", tag + "<script", index, count=1) if "<script" in index else index + tag
+
+
 def package(source: Path, android_jar: Path, output: Path, name: str | None = None,
             keystore: Path | None = None, runner=subprocess.run) -> Path:
     root = find_web_root(source)
@@ -86,13 +99,21 @@ def package(source: Path, android_jar: Path, output: Path, name: str | None = No
             for info in source_zip.infolist():
                 target.writestr(info, source_zip.read(info.filename), compress_type=info.compress_type)
             target.write(dex / "classes.dex", "classes.dex", compress_type=zipfile.ZIP_DEFLATED)
+            overrides = {"assets/www/index.html": inject_shim((root / "index.html").read_text(errors="ignore")),
+                         "assets/www/fca-node-shim.js": SHIM.read_text(),
+                         "assets/www/fca-manifest.json": build_manifest(root)}
             for path, asset in _web_files(root):
+                if asset in overrides:
+                    continue
                 stored = path.suffix.lower() in STORED_SUFFIXES
                 target.write(path, asset, compress_type=zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED)
+            for asset, text in overrides.items():
+                target.writestr(asset, text, compress_type=zipfile.ZIP_DEFLATED)
         aligned = work / "aligned.apk"
         runner(["zipalign", "-p", "-f", "4", str(unsigned), str(aligned)], check=True)
-        key = Path(keystore) if keystore else work / "debug.keystore"
+        key = Path(keystore) if keystore else Path.home() / ".fca" / "debug.keystore"
         if not key.exists():
+            key.parent.mkdir(parents=True, exist_ok=True)
             runner(["keytool", "-genkeypair", "-keystore", str(key), "-storepass", "android", "-keypass", "android",
                     "-alias", "debug", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
                     "-dname", "CN=FCA"], check=True, capture_output=True)

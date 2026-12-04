@@ -109,8 +109,9 @@ def package(source: Path, template: Path, sdk: Path, output: Path, keystore: Pat
         _write_apk(template, files, unsigned)
         aligned = work / "aligned.apk"
         runner(["zipalign", "-p", "-f", "4", str(unsigned), str(aligned)], check=True)
-        key = Path(keystore) if keystore else work / "debug.keystore"
+        key = Path(keystore) if keystore else Path.home() / ".fca" / "debug.keystore"
         if not key.exists():
+            key.parent.mkdir(parents=True, exist_ok=True)
             runner(["keytool", "-genkeypair", "-keystore", str(key), "-storepass", "android", "-keypass", "android",
                     "-alias", "debug", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
                     "-dname", "CN=FCA"], check=True, capture_output=True)
