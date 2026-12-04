@@ -57,7 +57,8 @@ void test_blits(HWND window, HDC dc) {
 
     HDC memory = CreateCompatibleDC(dc);
     assert(memory);
-    assert(!SelectObject(memory, bitmap));
+    HGDIOBJ initial_bitmap = SelectObject(memory, bitmap);
+    assert(initial_bitmap);
     assert(GetPixel(memory, 0, 0) == red && GetPixel(memory, 0, 1) == blue);
 
     assert(StretchDIBits(dc, 0, 0, 4, 4, 0, 0, 2, 2, bits, &info,
@@ -101,8 +102,9 @@ void test_blits(HWND window, HDC dc) {
     assert(SetPixel(memory, 0, 1, blue) == blue && static_cast<BYTE *>(padded_bits)[4] == 255);
     assert(SelectObject(memory, bitmap) == padded_bitmap);
     assert(DeleteObject(padded_bitmap));
+    assert(SelectObject(memory, initial_bitmap) == bitmap);
     assert(DeleteObject(bitmap));
-    assert(GetPixel(memory, 0, 0) == static_cast<COLORREF>(-1));
+    assert(GetPixel(memory, 0, 0) == RGB(0, 0, 0));
     assert(DeleteDC(memory));
 }
 

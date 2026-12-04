@@ -69,12 +69,15 @@ Brush stock_brushes[] = {
 Font stock_font;
 
 struct DeviceContext {
-    Bitmap *bitmap = nullptr;
+    Bitmap initial_bitmap{{1, 1, 4, 1, false}, std::vector<BYTE>(4)};
+    Bitmap *bitmap;
     Brush *brush = &stock_brushes[0];
     Font *font = &stock_font;
     COLORREF text_color = RGB(0, 0, 0);
     INT background_mode = OPAQUE;
     INT stretch_mode = 1;
+
+    DeviceContext() : bitmap(&initial_bitmap) {}
 };
 
 template <typename Object>
@@ -160,12 +163,16 @@ struct Raster {
 
     Byte *address(INT x, INT y) const {
         const auto row = bottom_up ? past_row - 1 - y : y - first_row;
-        return pixels + size_t(row) * pitch + size_t(x) * pixel_bytes;
+        return pixels + size_t(row) * pitch + (pixel_bytes ? size_t(x) * pixel_bytes : 0);
     }
 
     Pixel read(INT x, INT y) const {
         const auto *bytes = address(x, y);
         if (!format) {
+            if (!pixel_bytes) {
+                const BYTE shade = bytes[0] & 0x80 ? 255 : 0;
+                return {shade, shade, shade, 255};
+            }
             return {bytes[2], bytes[1], bytes[0], pixel_bytes == 4 ? bytes[3] : BYTE{255}};
         }
         Uint32 value = 0;
@@ -179,6 +186,14 @@ struct Raster {
     void write(INT x, INT y, Pixel pixel) const {
         auto *bytes = address(x, y);
         if (!format) {
+            if (!pixel_bytes) {
+                if ((unsigned(pixel.red) + pixel.green + pixel.blue) >= 384) {
+                    bytes[0] |= 0x80;
+                } else {
+                    bytes[0] &= 0x7f;
+                }
+                return;
+            }
             bytes[0] = pixel.blue;
             bytes[1] = pixel.green;
             bytes[2] = pixel.red;
@@ -353,6 +368,15 @@ constexpr uint64_t glyphs[] = {
 };
 static_assert(std::size(glyphs) == 95);
 
+Bitmap *find_bitmap(HGDIOBJ object) {
+    for (auto &entry : memory_contexts) {
+        if (object == &entry.second->initial_bitmap) {
+            return &entry.second->initial_bitmap;
+        }
+    }
+    return find_object(bitmaps, object);
+}
+
 bool glyph_pixel(WCHAR character, INT x, INT y) {
     constexpr uint64_t box = 0x1f11111111111f00;
     const auto glyph = character >= u' ' && character <= u'~' ? glyphs[character - u' '] : box;
@@ -382,7 +406,10 @@ HDC CreateCompatibleDC(HDC dc) {
         return nullptr;
     }
     try {
-        return reinterpret_cast<HDC>(store_object(memory_contexts, DeviceContext{}));
+        auto owned = std::make_unique<DeviceContext>();
+        auto *state = owned.get();
+        memory_contexts.emplace(state, std::move(owned));
+        return reinterpret_cast<HDC>(state);
     } catch (const std::bad_alloc &) {
         return nullptr;
     }
@@ -415,8 +442,13 @@ HGDIOBJ SelectObject(HDC dc, HGDIOBJ object) {
     if (!state) {
         return nullptr;
     }
-    if (auto *bitmap = find_object(bitmaps, object)) {
-        return find_object(memory_contexts, dc) ? std::exchange(state->bitmap, bitmap) : nullptr;
+    if (auto *memory = find_object(memory_contexts, dc)) {
+        if (object == &memory->initial_bitmap) {
+            return std::exchange(memory->bitmap, &memory->initial_bitmap);
+        }
+        if (auto *bitmap = find_object(bitmaps, object)) {
+            return std::exchange(memory->bitmap, bitmap);
+        }
     }
     if (auto *brush = find_brush(object)) {
         return std::exchange(state->brush, brush);
@@ -431,7 +463,7 @@ BOOL DeleteObject(HGDIOBJ object) {
     if (auto *bitmap = find_object(bitmaps, object)) {
         for (auto &entry : memory_contexts) {
             if (entry.second->bitmap == bitmap) {
-                entry.second->bitmap = nullptr;
+                entry.second->bitmap = &entry.second->initial_bitmap;
             }
         }
         return bitmaps.erase(object) != 0;
@@ -675,7 +707,7 @@ BOOL GetTextExtentPoint32W(HDC dc, LPCWSTR text, INT length, LPSIZE size) {
 }
 
 INT GetObjectW(HANDLE object, INT bufferSize, LPVOID buffer) {
-    auto *bitmap = find_object(bitmaps, object);
+    auto *bitmap = find_bitmap(object);
     if (!bitmap || bufferSize < static_cast<INT>(sizeof(BITMAP)) || !buffer) {
         return 0;
     }
