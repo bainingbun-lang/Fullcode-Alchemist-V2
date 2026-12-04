@@ -109,6 +109,20 @@ python -m fca port ./mi-juego --output mi-juego.apk --name "Mi juego"
 
 - **RPG Maker MV/MZ** (HTML5): la APK lleva un WebView en pantalla completa con una pequeña capa que imita `require`, `fs`, `path` y `nw.gui`, porque muchos plugins los llaman. Las partidas se guardan en `localStorage`. Probado con un proyecto MV de código abierto: llega a su menú principal en el teléfono. No se ha probado jugar, guardar ni el audio, ni juegos MZ o con recursos cifrados.
 - **Ren'Py** 8.x: hace falta el SDK arm de la misma versión y una APK de otro juego con ese motor como plantilla (`--sdk` y `--template`). Probado con el juego de ejemplo del SDK 8.6.1. Ren'Py 7 y anteriores (Python 2) no funcionan: el build de `rapt` con Gradle se cae en este teléfono.
+- **pygame**: la APK lleva Python 3.14 y pygame-ce dentro y arranca tu script con un lanzador en C. Necesita preparar una vez el entorno, compilando `pygame-ce` en Termux:
+
+  ```sh
+  pip install setuptools wheel cython
+  # en la carpeta del código de pygame-ce
+  python setup.py -config -auto -sdl2
+  CFLAGS="-I$PWD/src_c" python setup.py build
+  python -m fca pygame-runtime --pygame-build build/lib.android-24-arm64_v8a-cpython-314 --output ./runtime-pygame
+  python -m fca pygame ./mi-juego --runtime ./runtime-pygame --sysroot "$NDK_SYSROOT" \
+    --sdl-library libSDL2.so --sdl-include SDL2/include --sdl-java SDL2/android-project/app/src/main/java \
+    --output mi-juego.apk
+  ```
+
+  Hacen falta los paquetes `sdl2-image`, `sdl2-mixer` y `sdl2-ttf` de Termux. La primera vez que se abre, la APK descomprime Python (unos segundos). La salida del juego queda en `files/python/log.txt`. Probado con un juego mínimo y con el clásico Aliens de los ejemplos de pygame, que se dibuja y se mueve en el teléfono. No se ha probado el toque ni el sonido, y las bibliotecas nativas que no vienen en Termux no están.
 
 ## Comprobar en un dispositivo
 
