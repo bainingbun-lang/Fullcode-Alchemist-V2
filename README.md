@@ -124,3 +124,5 @@ Es un proyecto en marcha y la cobertura es parcial. [tests/corpus.json](tests/co
 ## Licencia
 
 MIT. Ver [LICENSE](LICENSE).
+
+#FullCodeAlchemist #Termux #Android #ARM64 #SDL2 #GameDev #Win32 #Porting #OpenSource
