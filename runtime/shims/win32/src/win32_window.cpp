@@ -8,8 +8,6 @@
 #include <mutex>
 #include <vector>
 
-struct HINSTANCE__ {};
-
 namespace {
 
 struct RegisteredClass {
@@ -58,7 +56,6 @@ int cursor_display_count = 0;
 Uint32 mouse_buttons = 0;
 Uint16 keyboard_modifiers = KMOD_NONE;
 POINT mouse_client_position{};
-HINSTANCE__ module;
 
 bool init_video() {
     constexpr Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
@@ -914,14 +911,6 @@ HWND GetFocus() {
     }
     auto *focused = SDL_GetKeyboardFocus();
     return focused ? event_window(SDL_GetWindowID(focused)) : nullptr;
-}
-
-HMODULE GetModuleHandleW(LPCWSTR) {
-    return &module;
-}
-
-HMODULE GetModuleHandleA(LPCSTR) {
-    return &module;
 }
 
 }
