@@ -12,7 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
-from fca.cli.corpus import DEFAULT_CORPUS, run_corpus, summarize
+from fca.cli.corpus import DEFAULT_CORPUS, read_build_args, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
 
@@ -37,6 +37,8 @@ def main(argv=None) -> int:
     corpus.add_argument("--split", choices=("training", "reserved", "stretch"))
     corpus.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
     corpus.add_argument("--output", type=Path, default=Path("corpus-report.json"))
+    corpus.add_argument("--build", choices=("windows", "android"), help="also build each present project")
+    corpus.add_argument("--build-args", type=Path, help="file with extra command-line arguments for the build")
     verify = commands.add_parser("verify", help="install and launch an Android APK on a virtual display")
     verify.add_argument("output", type=Path, help="APK or output directory containing the built APK")
     verify.add_argument("--serial", required=True, help="ADB device serial")
@@ -100,7 +102,7 @@ def main(argv=None) -> int:
 
     try:
         if args.command == "corpus":
-            entries = run_corpus(args.root, args.split, args.corpus)
+            entries = run_corpus(args.root, args.split, args.corpus, args.build, read_build_args(args.build_args))
             args.output.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
             print(summarize(entries))
             return 0
