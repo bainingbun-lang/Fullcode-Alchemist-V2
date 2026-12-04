@@ -1,10 +1,26 @@
 # FullCode Alchemist
 
-Genera una APK de Android ARM64 a partir del código fuente de un proyecto de escritorio. Trabaja sobre una copia del proyecto y se ejecuta desde Termux. Por ahora acepta ejecutables en C y C++ construidos con CMake o con Makefile, que usen SDL2 y OpenGL ES.
+FCA convierte el código fuente de un proyecto de escritorio en una APK de Android ARM64. Corre entero en Termux, en el propio teléfono, y no usa ningún modelo de lenguaje: todo son reglas y análisis estático. Trabaja siempre sobre una copia del proyecto.
 
-![Basic C SDL2 Game en Android con los botones táctiles](docs/media/controles-android.gif)
+Hay dos caminos, y conviene saber cuál sirve para cada cosa.
 
-Basic C SDL2 Game usa las flechas izquierda y derecha y Escape. FCA detecta esas teclas y crea tres botones táctiles. En la prueba la pieza avanza una columna con el botón derecho, vuelve con el izquierdo y Escape cierra el juego. CMakeDemo, un demo en C++ con OpenGL, también arranca y dibuja su logotipo en 3D. CMakeDemo no usa teclas, así que no lleva botones. Neverball se construye con Makefile, trae 300 MB de datos y también funciona en un teléfono: se maneja con el toque y recibe los botones de las flechas y de Escape.
+- `transmute` compila el código para Android. Funciona con C y C++ que usen SDL2 y OpenGL ES, construidos con CMake o con Makefile. Con `--win32-shim` también acepta programas de Windows pequeños, que se enlazan contra una capa propia de Win32 escrita sobre SDL2.
+- `winbuild` genera un `.exe` de Windows con `llvm-mingw`, para abrirlo después en Winlator. No porta nada: es la salida cuando el código depende de cosas que la capa Win32 no cubre.
+
+## Qué funciona hoy
+
+Probado en un teléfono real:
+
+- Neverball (Makefile, OpenGL ES, 300 MB de datos) y un Tetris en SDL2 con texto e imágenes.
+- Un juego de 2D con CMake al que FCA le crea botones táctiles a partir de las teclas que detecta.
+- Un ejemplo de una biblioteca de juegos escrita para la API de Windows (ventana, GDI, temporizadores): arranca, dibuja y escala a la pantalla con barras negras.
+
+Lo que no funciona, o funciona a medias:
+
+- DirectX, Direct3D y HLSL no están. Es lo más grande que falta.
+- La capa Win32 cubre ventanas, GDI por software, hilos, tiempo, memoria, texto, carga de bibliotecas y audio WAV. No cubre MP3 ni MIDI.
+- `wchar_t` vale 32 bits en Android y 16 en Windows. La capa usa UTF-32, así que los textos fuera del plano básico de Unicode no llevan pares sustitutos.
+- Un proyecto reservado del corpus, que no se usó para ajustar nada, falló en su primera prueba. Es la medida honesta de lo general que es la herramienta hoy.
 
 ## Analizar un proyecto
 
@@ -60,7 +76,7 @@ python -m fca transmute ./juego --target android-arm64 --apk --output ./salida \
 | `--orientation` | Fija la orientación de la pantalla |
 | `--ignore-unmapped-keys` | No falla si el código usa teclas sin botón táctil |
 
-Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones. `--source-file` elige las fuentes a mano cuando no hay un Makefile o CMake que se pueda leer. `--win32-shim` activa la [capa Win32](docs/capa-win32.md), que está en desarrollo.
+Las bibliotecas de terceros (libpng, libjpeg, libvorbis, SDL2_ttf…) hay que compilarlas antes para `arm64-v8a`. FCA no las descarga. Si una cabecera de Android choca con un nombre del proyecto, como la macro `PASS_MAX`, FCA la deshace al compilar. Para lo que no se pueda resolver con eso, `--extra-source` admite un archivo con las definiciones que falten. `--export-source` todavía no admite estas opciones. `--source-file` elige las fuentes a mano cuando no hay un Makefile o CMake que se pueda leer. `--win32-shim` activa la [capa Win32](docs/capa-win32.md).
 
 ## Compilar un proyecto de Windows
 
@@ -92,6 +108,19 @@ python -m fca report ./salida
 
 `serial` es el identificador de `adb devices`. Hacen falta `adb`, `scrcpy` y `ffmpeg`. La comprobación instala la APK, la abre en una pantalla virtual, confirma que la actividad está en primer plano y guarda la grabación y un fotograma en `reports/`.
 
+## Medir sobre el corpus
+
+```sh
+python -m fca corpus --root ./proyectos --output corpus-report.json
+python -m fca corpus --root ./proyectos --split reserved
+```
+
+`--root` es una carpeta con una subcarpeta por cada id de [tests/corpus.json](tests/corpus.json). El comando analiza cada proyecto, guarda el detalle en el JSON y muestra por pantalla el recuento por oleada y por grupo (entrenamiento, reservado, reto). Mide el análisis, no la compilación: un proyecto puede salir bien aquí y fallar al compilar.
+
 ## Estado
 
-La cobertura es parcial. [tests/corpus.json](tests/corpus.json) fija las revisiones de los proyectos de prueba y [capabilities.json](capabilities.json) lista lo que está comprobado.
+Es un proyecto en marcha y la cobertura es parcial. [tests/corpus.json](tests/corpus.json) fija la revisión exacta de cada proyecto de prueba y [capabilities.json](capabilities.json) lista lo que está comprobado de verdad. Las pruebas (`python -m unittest discover -s tests`) no necesitan pantalla ni teléfono.
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).
