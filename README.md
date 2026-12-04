@@ -99,6 +99,17 @@ Copia el `.exe` a esa carpeta, que en el contenedor de Winlator es la unidad `D:
 
 La ruta del `.exe` va con barras normales (`D:/juegos/juego.exe`): la versión de Winlator probada falla con una excepción si recibe barras invertidas.
 
+## Juegos hechos con un motor
+
+Si el proyecto no es código C/C++ sino un juego de un motor que ya corre en Android, FCA empaqueta el contenido en vez de compilar nada. `python -m fca analyze` dice qué motor ve y `port` elige el empaquetador:
+
+```sh
+python -m fca port ./mi-juego --output mi-juego.apk --name "Mi juego"
+```
+
+- **RPG Maker MV/MZ** (HTML5): la APK lleva un WebView en pantalla completa con una pequeña capa que imita `require`, `fs`, `path` y `nw.gui`, porque muchos plugins los llaman. Las partidas se guardan en `localStorage`. Probado con un proyecto MV de código abierto: llega a su menú principal en el teléfono. No se ha probado jugar, guardar ni el audio, ni juegos MZ o con recursos cifrados.
+- **Ren'Py** 8.x: hace falta el SDK arm de la misma versión y una APK de otro juego con ese motor como plantilla (`--sdk` y `--template`). Probado con el juego de ejemplo del SDK 8.6.1. Ren'Py 7 y anteriores (Python 2) no funcionan: el build de `rapt` con Gradle se cae en este teléfono.
+
 ## Comprobar en un dispositivo
 
 ```sh
