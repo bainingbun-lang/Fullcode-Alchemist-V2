@@ -12,6 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
+from fca.engines import renpy
 from fca.cli.corpus import DEFAULT_CORPUS, read_build_args, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
@@ -65,6 +66,13 @@ def main(argv=None) -> int:
     shortcut.add_argument("--stage", type=Path, help="copy the .exe into this folder first (it must be on a container drive)")
     shortcut.add_argument("--install", action="store_true", help="copy the shortcut into the container (needs root)")
     shortcut.add_argument("--launch", action="store_true", help="open it in Winlator (needs root)")
+    renpy_command = commands.add_parser("renpy", help="package a Ren'Py game into an APK from a template APK of the same version")
+    renpy_command.add_argument("source", type=Path)
+    renpy_command.add_argument("--template", type=Path, required=True, help="APK of any Ren'Py game built with the same engine version")
+    renpy_command.add_argument("--sdk", type=Path, required=True, help="Ren'Py arm SDK of the same version")
+    renpy_command.add_argument("--output", type=Path, required=True)
+    renpy_command.add_argument("--keystore", type=Path)
+    renpy_command.add_argument("--name", help="app name (default: folder name); the package becomes org.fca.renpy.<name>")
     transmute = commands.add_parser("transmute", help="build a source project for a native platform")
     transmute.add_argument("source", type=Path)
     transmute.add_argument("--target", choices=("android-arm64",), required=True)
@@ -101,6 +109,10 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "renpy":
+            apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
+            print(f"APK: {apk}")
+            return 0
         if args.command == "corpus":
             entries = run_corpus(args.root, args.split, args.corpus, args.build, read_build_args(args.build_args))
             args.output.write_text(json.dumps(entries, indent=2, ensure_ascii=False) + "\n")
