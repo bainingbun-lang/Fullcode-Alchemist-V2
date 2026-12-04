@@ -474,7 +474,12 @@
       "entry_and_observable": "Por definir al compilar: abrir el juego y capturar una partida.",
       "license": "MIT",
       "reserved_since": "2026-12-03",
-      "reserved_note": "Elegido sin leer su código ni ajustar nada contra él. No se usa para arreglar la herramienta."
+      "reserved_note": "Elegido sin leer su código ni ajustar nada contra él. No se usa para arreglar la herramienta.",
+      "baseline": {
+        "date": "2026-12-04",
+        "result": "falla",
+        "detail": "analyze detecta el objetivo pacman (CMake, C++), pero transmute aborta con: Android profile currently supports C and C++ source files only. Primera y única pasada, sin ajustar nada contra él."
+      }
     }
   ],
   "excluded": [
