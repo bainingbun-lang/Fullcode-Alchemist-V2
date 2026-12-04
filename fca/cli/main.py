@@ -12,7 +12,7 @@ from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
 from fca.build.windows import build_windows
 from fca.build import winlator
-from fca.engines import renpy
+from fca.engines import renpy, rpgmaker
 from fca.cli.corpus import DEFAULT_CORPUS, read_build_args, run_corpus, summarize
 from fca.verify.android import read_report, verify_android
 
@@ -73,6 +73,12 @@ def main(argv=None) -> int:
     renpy_command.add_argument("--output", type=Path, required=True)
     renpy_command.add_argument("--keystore", type=Path)
     renpy_command.add_argument("--name", help="app name (default: folder name); the package becomes org.fca.renpy.<name>")
+    rpg = commands.add_parser("rpgmaker", help="package an RPG Maker MV/MZ game (www/ folder) into an APK with a WebView")
+    rpg.add_argument("source", type=Path)
+    rpg.add_argument("--android-jar", type=Path, required=True)
+    rpg.add_argument("--output", type=Path, required=True)
+    rpg.add_argument("--keystore", type=Path)
+    rpg.add_argument("--name")
     transmute = commands.add_parser("transmute", help="build a source project for a native platform")
     transmute.add_argument("source", type=Path)
     transmute.add_argument("--target", choices=("android-arm64",), required=True)
@@ -112,6 +118,9 @@ def main(argv=None) -> int:
         if args.command == "renpy":
             apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
             print(f"APK: {apk}")
+            return 0
+        if args.command == "rpgmaker":
+            print(f"APK: {rpgmaker.package(args.source, args.android_jar, args.output, args.name, args.keystore)}")
             return 0
         if args.command == "corpus":
             entries = run_corpus(args.root, args.split, args.corpus, args.build, read_build_args(args.build_args))
