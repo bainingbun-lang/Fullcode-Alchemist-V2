@@ -60,6 +60,7 @@ class Win32HeaderTests(unittest.TestCase):
 
     def test_windows_macros(self):
         self.assert_compiles(
+            '#define UNICODE\n'
             '#include "windows.h"\n'
             '#include <type_traits>\n'
             'static_assert(std::is_same_v<WCHAR, wchar_t>);\n'

@@ -25,9 +25,21 @@ struct Received {
 };
 
 std::vector<Received> received;
+int creation_parameter;
 
 LRESULT procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     received.push_back({message, wparam, lparam});
+    if (message == WM_CREATE) {
+        const auto *creation = reinterpret_cast<LPCREATESTRUCTW>(lparam);
+        assert(creation && creation->lpszClass);
+        if (std::wstring(creation->lpszClass) == L"Window class") {
+            assert(creation->lpCreateParams == &creation_parameter);
+            assert(creation->lpszName && std::wstring(creation->lpszName) == L"Prueba ñ");
+        } else {
+            assert(std::wstring(creation->lpszClass) == L"Extended");
+            assert(!creation->lpCreateParams && !creation->lpszName);
+        }
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint;
         assert(BeginPaint(window, &paint));
@@ -91,9 +103,9 @@ int main() {
 
     HWND window = CreateWindowExW(0, L"Window class", L"Prueba ñ", WS_VISIBLE | WS_THICKFRAME,
                                   CW_USEDEFAULT, CW_USEDEFAULT, 320, 240,
-                                  nullptr, nullptr, nullptr, nullptr);
+                                  nullptr, nullptr, nullptr, &creation_parameter);
     assert(IsWindow(window));
-    assert(received.size() == 1 && received[0].message == WM_CREATE && received[0].lparam == 0);
+    assert(received.size() == 1 && received[0].message == WM_CREATE);
     auto *record = fca_window(window);
     assert(record && record->sdl);
     const auto id = SDL_GetWindowID(record->sdl);

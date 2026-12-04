@@ -11,8 +11,8 @@
 namespace {
 
 struct RegisteredClass {
-    WNDCLASSW definition;
-    std::wstring menu_name;
+    WNDPROC procedure;
+    bool unicode;
     ATOM atom;
 };
 
@@ -213,19 +213,18 @@ void handle_mouse_wheel(const SDL_MouseWheelEvent &event) {
 
 void post_text(const SDL_TextInputEvent &event) {
     const HWND window = event_window(event.windowID);
-    if (!window) {
+    const auto *entry = fca_window(window);
+    if (!entry) {
         return;
     }
-    const INT count = MultiByteToWideChar(CP_UTF8, 0, event.text, -1, nullptr, 0);
-    if (count <= 1) {
+    if (!entry->unicode) {
+        for (const unsigned char *byte = reinterpret_cast<const unsigned char *>(event.text); *byte; ++byte) {
+            PostMessageA(window, WM_CHAR, *byte, 0);
+        }
         return;
     }
-    std::wstring converted(static_cast<size_t>(count), L'\0');
-    if (!MultiByteToWideChar(CP_UTF8, 0, event.text, -1, converted.data(), count)) {
-        return;
-    }
-    for (INT index = 0; index + 1 < count; ++index) {
-        PostMessageW(window, WM_CHAR, static_cast<WPARAM>(converted[index]), 0);
+    for (WCHAR character : fca_wide_from_utf8(event.text, std::char_traits<char>::length(event.text))) {
+        PostMessageW(window, WM_CHAR, static_cast<WPARAM>(character), 0);
     }
 }
 
@@ -354,46 +353,44 @@ FcaWindow *fca_window(HWND window) {
 
 extern "C" {
 
+static ATOM register_class(const std::wstring &name, WNDPROC procedure, bool unicode) {
+    if (name.empty() || !procedure || next_atom == 0) {
+        return 0;
+    }
+    if (!classes.try_emplace(name, RegisteredClass{procedure, unicode, next_atom}).second) {
+        return 0;
+    }
+    return next_atom++;
+}
+
+static std::wstring wide_text(LPCSTR text) {
+    return text ? fca_wide_from_utf8(text, std::char_traits<char>::length(text)) : std::wstring{};
+}
+
 ATOM RegisterClassW(const WNDCLASSW *wnd_class) {
-    if (!wnd_class || !wnd_class->lpszClassName || !*wnd_class->lpszClassName || !wnd_class->lpfnWndProc) {
-        return 0;
-    }
+    return wnd_class && reinterpret_cast<ULONG_PTR>(wnd_class->lpszClassName) > 0xffff
+        ? register_class(wnd_class->lpszClassName, wnd_class->lpfnWndProc, true) : 0;
+}
 
-    const ATOM atom = next_atom;
-    if (atom == 0) {
-        return 0;
-    }
-    auto [entry, inserted] = classes.try_emplace(wnd_class->lpszClassName,
-                                                 RegisteredClass{*wnd_class, {}, atom});
-    if (!inserted) {
-        return 0;
-    }
-
-    auto &registered = entry->second;
-    registered.definition.lpszClassName = entry->first.c_str();
-    if (reinterpret_cast<ULONG_PTR>(wnd_class->lpszMenuName) > 0xffff) {
-        registered.menu_name = wnd_class->lpszMenuName;
-        registered.definition.lpszMenuName = registered.menu_name.c_str();
-    }
-    ++next_atom;
-    return registered.atom;
+ATOM RegisterClassA(const WNDCLASSA *wnd_class) {
+    return wnd_class && reinterpret_cast<ULONG_PTR>(wnd_class->lpszClassName) > 0xffff
+        ? register_class(wide_text(wnd_class->lpszClassName), wnd_class->lpfnWndProc, false) : 0;
 }
 
 ATOM RegisterClassExW(const WNDCLASSEXW *wnd_class) {
-    if (!wnd_class || wnd_class->cbSize != sizeof(*wnd_class)) {
-        return 0;
-    }
+    return wnd_class && wnd_class->cbSize == sizeof(*wnd_class) &&
+           reinterpret_cast<ULONG_PTR>(wnd_class->lpszClassName) > 0xffff
+        ? register_class(wnd_class->lpszClassName, wnd_class->lpfnWndProc, true) : 0;
+}
 
-    const WNDCLASSW definition{
-        wnd_class->style, wnd_class->lpfnWndProc, wnd_class->cbClsExtra,
-        wnd_class->cbWndExtra, wnd_class->hInstance, wnd_class->hIcon, wnd_class->hCursor,
-        wnd_class->hbrBackground, wnd_class->lpszMenuName, wnd_class->lpszClassName,
-    };
-    return RegisterClassW(&definition);
+ATOM RegisterClassExA(const WNDCLASSEXA *wnd_class) {
+    return wnd_class && wnd_class->cbSize == sizeof(*wnd_class) &&
+           reinterpret_cast<ULONG_PTR>(wnd_class->lpszClassName) > 0xffff
+        ? register_class(wide_text(wnd_class->lpszClassName), wnd_class->lpfnWndProc, false) : 0;
 }
 
 BOOL UnregisterClassW(LPCWSTR class_name, HINSTANCE) {
-    if (!class_name) {
+    if (reinterpret_cast<ULONG_PTR>(class_name) <= 0xffff) {
         return FALSE;
     }
     std::lock_guard<std::mutex> lock(queue_mutex);
@@ -403,9 +400,15 @@ BOOL UnregisterClassW(LPCWSTR class_name, HINSTANCE) {
     return !in_use && classes.erase(class_name) != 0;
 }
 
-HWND CreateWindowExW(DWORD, LPCWSTR class_name, LPCWSTR window_name, DWORD style,
-                     INT x, INT y, INT width, INT height, HWND, HMENU, HINSTANCE, LPVOID) {
-    if (!class_name) {
+BOOL UnregisterClassA(LPCSTR class_name, HINSTANCE instance) {
+    return reinterpret_cast<ULONG_PTR>(class_name) > 0xffff
+        ? UnregisterClassW(wide_text(class_name).c_str(), instance) : FALSE;
+}
+
+HWND CreateWindowExW(DWORD ex_style, LPCWSTR class_name, LPCWSTR window_name, DWORD style,
+                     INT x, INT y, INT width, INT height, HWND parent, HMENU menu,
+                     HINSTANCE instance, LPVOID param) {
+    if (reinterpret_cast<ULONG_PTR>(class_name) <= 0xffff) {
         return nullptr;
     }
     const auto registered = classes.find(class_name);
@@ -417,7 +420,10 @@ HWND CreateWindowExW(DWORD, LPCWSTR class_name, LPCWSTR window_name, DWORD style
     entry->class_name = class_name;
     entry->title = window_name ? window_name : L"";
     entry->style = style;
-    entry->procedure = registered->second.definition.lpfnWndProc;
+    entry->procedure = registered->second.procedure;
+    entry->unicode = registered->second.unicode;
+    CREATESTRUCTW creation{param, instance, menu, parent, height, width, y, x,
+                           static_cast<LONG>(style), window_name, class_name, ex_style};
 
     if (width == CW_USEDEFAULT || height == CW_USEDEFAULT) {
         SDL_Rect display{};
@@ -444,11 +450,33 @@ HWND CreateWindowExW(DWORD, LPCWSTR class_name, LPCWSTR window_name, DWORD style
         std::lock_guard<std::mutex> lock(queue_mutex);
         windows.push_back(entry);
     }
-    if (SendMessageW(window, WM_CREATE, 0, 0) == -1) {
+    LRESULT created;
+    if (entry->unicode) {
+        created = SendMessageW(window, WM_CREATE, 0, reinterpret_cast<LPARAM>(&creation));
+    } else {
+        const auto title = to_utf8(entry->title);
+        const auto name = to_utf8(entry->class_name);
+        CREATESTRUCTA ansi_creation{param, instance, menu, parent, creation.cy, creation.cx, creation.y,
+                                    creation.x, creation.style, window_name ? title.c_str() : nullptr,
+                                    name.c_str(), ex_style};
+        created = SendMessageA(window, WM_CREATE, 0, reinterpret_cast<LPARAM>(&ansi_creation));
+    }
+    if (created == -1) {
         DestroyWindow(window);
         return nullptr;
     }
     return IsWindow(window) ? window : nullptr;
+}
+
+HWND CreateWindowExA(DWORD ex_style, LPCSTR class_name, LPCSTR window_name, DWORD style,
+                     INT x, INT y, INT width, INT height, HWND parent, HMENU menu,
+                     HINSTANCE instance, LPVOID param) {
+    if (reinterpret_cast<ULONG_PTR>(class_name) <= 0xffff) {
+        return nullptr;
+    }
+    const auto title = wide_text(window_name);
+    return CreateWindowExW(ex_style, wide_text(class_name).c_str(), window_name ? title.c_str() : nullptr,
+                           style, x, y, width, height, parent, menu, instance, param);
 }
 
 LRESULT DefWindowProcW(HWND window, UINT message, WPARAM, LPARAM) {
@@ -678,12 +706,22 @@ HCURSOR SetCursor(HCURSOR selected) {
     return previous;
 }
 
-HCURSOR LoadCursorW(HINSTANCE, LPCWSTR name) {
-    return reinterpret_cast<HCURSOR>(const_cast<LPWSTR>(name ? name : IDC_ARROW));
+HCURSOR LoadCursorW(HINSTANCE instance, LPCWSTR name) {
+    return !instance && name == MAKEINTRESOURCEW(32512)
+        ? reinterpret_cast<HCURSOR>(const_cast<LPWSTR>(name)) : nullptr;
 }
 
-HICON LoadIconW(HINSTANCE, LPCWSTR name) {
-    return reinterpret_cast<HICON>(const_cast<LPWSTR>(name ? name : IDI_APPLICATION));
+HCURSOR LoadCursorA(HINSTANCE instance, LPCSTR name) {
+    return LoadCursorW(instance, reinterpret_cast<LPCWSTR>(name));
+}
+
+HICON LoadIconW(HINSTANCE instance, LPCWSTR name) {
+    return !instance && name == MAKEINTRESOURCEW(32512)
+        ? reinterpret_cast<HICON>(const_cast<LPWSTR>(name)) : nullptr;
+}
+
+HICON LoadIconA(HINSTANCE instance, LPCSTR name) {
+    return LoadIconW(instance, reinterpret_cast<LPCWSTR>(name));
 }
 
 INT ShowCursor(BOOL show) {
@@ -773,27 +811,33 @@ int16_t GetKeyState(INT key) {
 }
 
 INT MessageBoxW(HWND window, LPCWSTR text, LPCWSTR caption, UINT type) {
+    const auto message = to_utf8(text ? text : L"");
+    const auto title = to_utf8(caption ? caption : L"");
+    return MessageBoxA(window, message.c_str(), title.c_str(), type);
+}
+
+INT MessageBoxA(HWND window, LPCSTR text, LPCSTR caption, UINT type) {
     if (!init_video()) {
         return 0;
     }
     auto *entry = fca_window(window);
     auto *parent = entry ? entry->sdl : nullptr;
-    const auto message = to_utf8(text ? text : L"");
-    const auto title = to_utf8(caption ? caption : L"");
+    LPCSTR message = text ? text : "";
+    LPCSTR title = caption ? caption : "";
     Uint32 flags = SDL_MESSAGEBOX_INFORMATION;
     switch (type & 0xf0) {
         case MB_ICONERROR: flags = SDL_MESSAGEBOX_ERROR; break;
         case MB_ICONWARNING: flags = SDL_MESSAGEBOX_WARNING; break;
     }
     if ((type & 0xf) != MB_YESNO) {
-        return SDL_ShowSimpleMessageBox(flags, title.c_str(), message.c_str(), parent) == 0 ? IDOK : 0;
+        return SDL_ShowSimpleMessageBox(flags, title, message, parent) == 0 ? IDOK : 0;
     }
 
     const SDL_MessageBoxButtonData buttons[] = {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, IDYES, "Yes"},
         {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, IDNO, "No"},
     };
-    const SDL_MessageBoxData dialog{flags, parent, title.c_str(), message.c_str(), 2, buttons, nullptr};
+    const SDL_MessageBoxData dialog{flags, parent, title, message, 2, buttons, nullptr};
     int selected = -1;
     if (SDL_ShowMessageBox(&dialog, &selected) != 0) {
         return 0;
@@ -908,6 +952,42 @@ HWND GetFocus() {
     }
     auto *focused = SDL_GetKeyboardFocus();
     return focused ? event_window(SDL_GetWindowID(focused)) : nullptr;
+}
+
+LRESULT DefWindowProcA(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    return DefWindowProcW(window, message, wparam, lparam);
+}
+
+BOOL PeekMessageA(LPMSG message, HWND window, UINT min, UINT max, UINT remove) {
+    return PeekMessageW(message, window, min, max, remove);
+}
+
+BOOL GetMessageA(LPMSG message, HWND window, UINT min, UINT max) {
+    return GetMessageW(message, window, min, max);
+}
+
+LRESULT DispatchMessageA(const MSG *message) {
+    return DispatchMessageW(message);
+}
+
+BOOL PostMessageA(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    return PostMessageW(window, message, wparam, lparam);
+}
+
+LRESULT SendMessageA(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    return SendMessageW(window, message, wparam, lparam);
+}
+
+BOOL SetWindowTextA(HWND window, LPCSTR text) {
+    return SetWindowTextW(window, wide_text(text).c_str());
+}
+
+INT_PTR SetWindowLongPtrA(HWND window, INT index, INT_PTR value) {
+    return SetWindowLongPtrW(window, index, value);
+}
+
+INT_PTR GetWindowLongPtrA(HWND window, INT index) {
+    return GetWindowLongPtrW(window, index);
 }
 
 }

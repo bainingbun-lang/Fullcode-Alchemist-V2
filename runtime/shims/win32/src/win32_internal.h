@@ -13,8 +13,6 @@ inline constexpr WPARAM MK_RBUTTON = 0x0002;
 inline constexpr WPARAM MK_SHIFT = 0x0004;
 inline constexpr WPARAM MK_CONTROL = 0x0008;
 inline constexpr WPARAM MK_MBUTTON = 0x0010;
-inline constexpr INT GWLP_WNDPROC = -4;
-inline constexpr INT GWLP_USERDATA = -21;
 inline constexpr UINT SWP_NOSIZE = 0x0001;
 inline constexpr UINT SWP_NOMOVE = 0x0002;
 inline constexpr UINT SWP_NOREDRAW = 0x0008;
@@ -36,6 +34,7 @@ struct FcaWindow {
     std::wstring title;
     int client_width = 0;
     int client_height = 0;
+    bool unicode = true;
     bool visible = false;
     DWORD style = 0;
     INT_PTR userdata = 0;
@@ -44,3 +43,5 @@ struct FcaWindow {
 };
 
 FcaWindow *fca_window(HWND window);
+
+std::wstring fca_wide_from_utf8(LPCSTR text, size_t length);

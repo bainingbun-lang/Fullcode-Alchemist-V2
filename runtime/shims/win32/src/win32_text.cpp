@@ -14,7 +14,7 @@ bool supported_code_page(UINT codePage) {
     return codePage == CP_UTF8 || codePage == CP_ACP;
 }
 
-std::wstring utf8_to_wide(LPCSTR input, size_t byteCount, bool rejectInvalid, bool &valid) {
+std::wstring utf8_to_wide(LPCSTR input, size_t byteCount) {
     const auto *bytes = reinterpret_cast<const unsigned char *>(input);
     std::wstring output;
     output.reserve(byteCount);
@@ -53,10 +53,6 @@ std::wstring utf8_to_wide(LPCSTR input, size_t byteCount, bool rejectInvalid, bo
             sequenceValid = false;
         }
         if (!sequenceValid) {
-            valid = false;
-            if (rejectInvalid) {
-                return {};
-            }
             value = replacement_character;
             sequenceLength = 1;
         }
@@ -84,16 +80,12 @@ void append_utf8(std::string &output, char32_t value) {
     }
 }
 
-std::string wide_to_utf8(LPCWSTR input, size_t characterCount, bool rejectInvalid, bool &valid) {
+std::string wide_to_utf8(LPCWSTR input, size_t characterCount) {
     std::string output;
     output.reserve(characterCount * 2);
     for (size_t offset = 0; offset < characterCount; ++offset) {
         char32_t value = static_cast<char32_t>(input[offset]);
         if (value > 0x10ffff || (value >= 0xd800 && value <= 0xdfff)) {
-            valid = false;
-            if (rejectInvalid) {
-                return {};
-            }
             value = replacement_character;
         }
         append_utf8(output, value);
@@ -113,6 +105,10 @@ size_t input_size(LPCWSTR input, INT length) {
 
 }
 
+std::wstring fca_wide_from_utf8(LPCSTR input, size_t length) {
+    return input ? utf8_to_wide(input, length) : std::wstring{};
+}
+
 extern "C" {
 
 INT MultiByteToWideChar(UINT codePage, DWORD, LPCSTR input, INT inputLength,
@@ -121,8 +117,7 @@ INT MultiByteToWideChar(UINT codePage, DWORD, LPCSTR input, INT inputLength,
         SetLastError(error_invalid_parameter);
         return 0;
     }
-    bool valid = true;
-    const auto converted = utf8_to_wide(input, input_size(input, inputLength), false, valid);
+    const auto converted = utf8_to_wide(input, input_size(input, inputLength));
     if (!output || outputLength == 0) {
         return static_cast<INT>(converted.size());
     }
@@ -140,8 +135,7 @@ INT WideCharToMultiByte(UINT codePage, DWORD, LPCWSTR input, INT inputLength,
         SetLastError(error_invalid_parameter);
         return 0;
     }
-    bool valid = true;
-    const auto converted = wide_to_utf8(input, input_size(input, inputLength), false, valid);
+    const auto converted = wide_to_utf8(input, input_size(input, inputLength));
     if (!output || outputLength == 0) {
         return static_cast<INT>(converted.size());
     }
@@ -158,20 +152,28 @@ FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode) {
         SetLastError(error_invalid_parameter);
         return nullptr;
     }
-    bool valid = true;
-    const std::string nativeFileName = wide_to_utf8(fileName, input_size(fileName, -1), false, valid);
-    const std::string nativeMode = wide_to_utf8(mode, input_size(mode, -1), false, valid);
+    const std::string nativeFileName = wide_to_utf8(fileName, input_size(fileName, -1));
+    const std::string nativeMode = wide_to_utf8(mode, input_size(mode, -1));
     return std::fopen(nativeFileName.c_str(), nativeMode.c_str());
 }
 
-BOOL DeleteFileW(LPCWSTR fileName) {
+void OutputDebugStringW(LPCWSTR text) {
+    if (text) {
+        OutputDebugStringA(wide_to_utf8(text, input_size(text, -1)).c_str());
+    }
+}
+
+BOOL DeleteFileA(LPCSTR fileName) {
     if (!fileName) {
         SetLastError(error_invalid_parameter);
         return FALSE;
     }
-    bool valid = true;
-    const std::string nativeFileName = wide_to_utf8(fileName, input_size(fileName, -1), false, valid);
-    return unlink(nativeFileName.c_str()) == 0 ? TRUE : FALSE;
+    return unlink(fileName) == 0 ? TRUE : FALSE;
+}
+
+BOOL DeleteFileW(LPCWSTR fileName) {
+    return DeleteFileA(fileName ? wide_to_utf8(fileName, input_size(fileName, -1)).c_str()
+                                : nullptr);
 }
 
 }

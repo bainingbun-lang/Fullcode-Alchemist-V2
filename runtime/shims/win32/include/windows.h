@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#include "fca_win32_memory.h"
+
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -47,6 +49,7 @@ using HRESULT = LONG;
 using ATOM = WORD;
 using COLORREF = DWORD;
 using INT_PTR = intptr_t;
+using LONG_PTR = intptr_t;
 using UINT_PTR = uintptr_t;
 using ULONG_PTR = uintptr_t;
 using DWORD_PTR = ULONG_PTR;
@@ -137,6 +140,64 @@ struct WNDCLASSEXW {
     LPCWSTR lpszMenuName;
     LPCWSTR lpszClassName;
     HICON hIconSm;
+};
+
+struct CREATESTRUCTW {
+    LPVOID lpCreateParams;
+    HINSTANCE hInstance;
+    HMENU hMenu;
+    HWND hwndParent;
+    INT cy;
+    INT cx;
+    INT y;
+    INT x;
+    LONG style;
+    LPCWSTR lpszName;
+    LPCWSTR lpszClass;
+    DWORD dwExStyle;
+};
+
+struct WNDCLASSA {
+    UINT style;
+    WNDPROC lpfnWndProc;
+    INT cbClsExtra;
+    INT cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCSTR lpszMenuName;
+    LPCSTR lpszClassName;
+};
+
+struct WNDCLASSEXA {
+    UINT cbSize;
+    UINT style;
+    WNDPROC lpfnWndProc;
+    INT cbClsExtra;
+    INT cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCSTR lpszMenuName;
+    LPCSTR lpszClassName;
+    HICON hIconSm;
+};
+
+struct CREATESTRUCTA {
+    LPVOID lpCreateParams;
+    HINSTANCE hInstance;
+    HMENU hMenu;
+    HWND hwndParent;
+    INT cy;
+    INT cx;
+    INT y;
+    INT x;
+    LONG style;
+    LPCSTR lpszName;
+    LPCSTR lpszClass;
+    DWORD dwExStyle;
 };
 
 struct PAINTSTRUCT {
@@ -265,6 +326,10 @@ using LPCRECT = const RECT *;
 using LPMSG = MSG *;
 using LPWNDCLASSW = WNDCLASSW *;
 using LPWNDCLASSEXW = WNDCLASSEXW *;
+using LPCREATESTRUCTW = CREATESTRUCTW *;
+using LPWNDCLASSA = WNDCLASSA *;
+using LPWNDCLASSEXA = WNDCLASSEXA *;
+using LPCREATESTRUCTA = CREATESTRUCTA *;
 using LPPAINTSTRUCT = PAINTSTRUCT *;
 using LPBITMAPINFOHEADER = BITMAPINFOHEADER *;
 using LPBITMAPINFO = BITMAPINFO *;
@@ -376,6 +441,11 @@ using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
 #define SM_CYCAPTION 4
 #define SM_CXFRAME 32
 #define SM_CYFRAME 33
+
+#define GWLP_WNDPROC (-4)
+#define GWLP_USERDATA (-21)
+#define HTCLIENT 1
+#define BLACK_BRUSH 4
 
 #define WM_CREATE 0x0001
 #define WM_DESTROY 0x0002
@@ -526,6 +596,7 @@ using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
 #define WHDR_PREPARED 0x00000002u
 #define MMSYSERR_NOERROR 0
 #define MM_WOM_DONE 0x03BD
+#define WOM_DONE MM_WOM_DONE
 
 #define INFINITE 0xFFFFFFFFu
 #define WAIT_OBJECT_0 0x00000000u
@@ -546,35 +617,51 @@ using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
 #define MAKEWORD(low, high) \
     (static_cast<WORD>(static_cast<BYTE>(low) | (static_cast<WORD>(static_cast<BYTE>(high)) << 8)))
 #define MAKEINTRESOURCEW(id) (reinterpret_cast<LPWSTR>(static_cast<ULONG_PTR>(static_cast<WORD>(id))))
-#define MAKEINTRESOURCE(id) MAKEINTRESOURCEW(id)
+#define MAKEINTRESOURCEA(id) (reinterpret_cast<LPSTR>(static_cast<ULONG_PTR>(static_cast<WORD>(id))))
 #define IDC_ARROW MAKEINTRESOURCE(32512)
 #define IDI_APPLICATION MAKEINTRESOURCE(32512)
 #define GET_X_LPARAM(value) (static_cast<INT>(static_cast<int16_t>(LOWORD(value))))
 #define GET_Y_LPARAM(value) (static_cast<INT>(static_cast<int16_t>(HIWORD(value))))
 #define FCA_WIN32_WIDE_LITERAL(value) L##value
-#define TEXT(value) FCA_WIN32_WIDE_LITERAL(value)
 #define _T(value) TEXT(value)
 #define UNREFERENCED_PARAMETER(parameter) (static_cast<void>(parameter))
 
 extern "C" {
 ATOM RegisterClassW(const WNDCLASSW *wndClass);
+ATOM RegisterClassA(const WNDCLASSA *wndClass);
 ATOM RegisterClassExW(const WNDCLASSEXW *wndClass);
+ATOM RegisterClassExA(const WNDCLASSEXA *wndClass);
 BOOL UnregisterClassW(LPCWSTR className, HINSTANCE instance);
+BOOL UnregisterClassA(LPCSTR className, HINSTANCE instance);
 HWND CreateWindowExW(DWORD exStyle, LPCWSTR className, LPCWSTR windowName,
                      DWORD style, INT x, INT y, INT width, INT height,
                      HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
+HWND CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR windowName,
+                     DWORD style, INT x, INT y, INT width, INT height,
+                     HWND parent, HMENU menu, HINSTANCE instance, LPVOID param);
+#define CreateWindowW(className, windowName, style, x, y, width, height, parent, menu, instance, param) \
+    CreateWindowExW(0, className, windowName, style, x, y, width, height, parent, menu, instance, param)
 LRESULT DefWindowProcW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+#define CreateWindowA(className, windowName, style, x, y, width, height, parent, menu, instance, param) \
+    CreateWindowExA(0, className, windowName, style, x, y, width, height, parent, menu, instance, param)
+LRESULT DefWindowProcA(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL ShowWindow(HWND window, INT commandShow);
 BOOL UpdateWindow(HWND window);
 BOOL DestroyWindow(HWND window);
 void PostQuitMessage(INT exitCode);
 BOOL PeekMessageW(LPMSG message, HWND window, UINT minFilter, UINT maxFilter, UINT remove);
+BOOL PeekMessageA(LPMSG message, HWND window, UINT minFilter, UINT maxFilter, UINT remove);
 BOOL GetMessageW(LPMSG message, HWND window, UINT minFilter, UINT maxFilter);
+BOOL GetMessageA(LPMSG message, HWND window, UINT minFilter, UINT maxFilter);
 BOOL TranslateMessage(const MSG *message);
 LRESULT DispatchMessageW(const MSG *message);
+LRESULT DispatchMessageA(const MSG *message);
 BOOL PostMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+BOOL PostMessageA(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 LRESULT SendMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+LRESULT SendMessageA(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL SetWindowTextW(HWND window, LPCWSTR text);
+BOOL SetWindowTextA(HWND window, LPCSTR text);
 BOOL GetClientRect(HWND window, LPRECT rect);
 BOOL GetWindowRect(HWND window, LPRECT rect);
 BOOL AdjustWindowRect(LPRECT rect, DWORD style, BOOL hasMenu);
@@ -584,7 +671,9 @@ BOOL MoveWindow(HWND window, INT x, INT y, INT width, INT height, BOOL repaint);
 INT GetSystemMetrics(INT index);
 HCURSOR SetCursor(HCURSOR cursor);
 HCURSOR LoadCursorW(HINSTANCE instance, LPCWSTR cursorName);
+HCURSOR LoadCursorA(HINSTANCE instance, LPCSTR cursorName);
 HICON LoadIconW(HINSTANCE instance, LPCWSTR iconName);
+HICON LoadIconA(HINSTANCE instance, LPCSTR iconName);
 INT ShowCursor(BOOL show);
 BOOL GetCursorPos(LPPOINT point);
 BOOL SetCursorPos(INT x, INT y);
@@ -595,13 +684,16 @@ BOOL ReleaseCapture();
 int16_t GetAsyncKeyState(INT key);
 int16_t GetKeyState(INT key);
 INT MessageBoxW(HWND window, LPCWSTR text, LPCWSTR caption, UINT type);
+INT MessageBoxA(HWND window, LPCSTR text, LPCSTR caption, UINT type);
 HDC GetDC(HWND window);
 INT ReleaseDC(HWND window, HDC dc);
 BOOL InvalidateRect(HWND window, LPCRECT rect, BOOL erase);
 HDC BeginPaint(HWND window, LPPAINTSTRUCT paint);
 BOOL EndPaint(HWND window, const PAINTSTRUCT *paint);
 INT_PTR SetWindowLongPtrW(HWND window, INT index, INT_PTR value);
+INT_PTR SetWindowLongPtrA(HWND window, INT index, INT_PTR value);
 INT_PTR GetWindowLongPtrW(HWND window, INT index);
+INT_PTR GetWindowLongPtrA(HWND window, INT index);
 BOOL IsIconic(HWND window);
 BOOL IsZoomed(HWND window);
 BOOL IsWindow(HWND window);
@@ -640,8 +732,10 @@ HANDLE CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stackSize,
 DWORD WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 BOOL CloseHandle(HANDLE handle);
 BOOL DeleteFileW(LPCWSTR fileName);
+BOOL DeleteFileA(LPCSTR fileName);
 DWORD GetCurrentThreadId();
 void OutputDebugStringA(LPCSTR text);
+void OutputDebugStringW(LPCWSTR text);
 
 HDC CreateCompatibleDC(HDC dc);
 HBITMAP CreateDIBSection(HDC dc, const BITMAPINFO *info, UINT usage, void **bits,
@@ -665,8 +759,13 @@ HGDIOBJ GetStockObject(INT objectIndex);
 HFONT CreateFontW(INT height, INT width, INT escapement, INT orientation, INT weight,
                   DWORD italic, DWORD underline, DWORD strikeOut, DWORD charSet, DWORD outPrecision,
                   DWORD clipPrecision, DWORD quality, DWORD pitchAndFamily, LPCWSTR face);
+HFONT CreateFontA(INT height, INT width, INT escapement, INT orientation, INT weight,
+                  DWORD italic, DWORD underline, DWORD strikeOut, DWORD charSet, DWORD outPrecision,
+                  DWORD clipPrecision, DWORD quality, DWORD pitchAndFamily, LPCSTR face);
 BOOL TextOutW(HDC dc, INT x, INT y, LPCWSTR text, INT length);
+BOOL TextOutA(HDC dc, INT x, INT y, LPCSTR text, INT length);
 BOOL GetTextExtentPoint32W(HDC dc, LPCWSTR text, INT length, LPSIZE size);
+BOOL GetTextExtentPoint32A(HDC dc, LPCSTR text, INT length, LPSIZE size);
 INT SetBkMode(HDC dc, INT mode);
 COLORREF SetTextColor(HDC dc, COLORREF color);
 HBRUSH CreateSolidBrush(COLORREF color);
@@ -674,9 +773,80 @@ INT FillRect(HDC dc, LPCRECT rect, HBRUSH brush);
 COLORREF SetPixel(HDC dc, INT x, INT y, COLORREF color);
 COLORREF GetPixel(HDC dc, INT x, INT y);
 INT GetObjectW(HANDLE object, INT bufferSize, LPVOID buffer);
+INT GetObjectA(HANDLE object, INT bufferSize, LPVOID buffer);
 
 FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode);
 }
+
+#ifdef UNICODE
+#define MAKEINTRESOURCE(id) MAKEINTRESOURCEW(id)
+#define TEXT(value) FCA_WIN32_WIDE_LITERAL(value)
+using WNDCLASS = WNDCLASSW;
+using WNDCLASSEX = WNDCLASSEXW;
+using CREATESTRUCT = CREATESTRUCTW;
+using LPWNDCLASS = LPWNDCLASSW;
+using LPWNDCLASSEX = LPWNDCLASSEXW;
+using LPCREATESTRUCT = LPCREATESTRUCTW;
+#define RegisterClass RegisterClassW
+#define RegisterClassEx RegisterClassExW
+#define UnregisterClass UnregisterClassW
+#define CreateWindowEx CreateWindowExW
+#define CreateWindow CreateWindowW
+#define DefWindowProc DefWindowProcW
+#define PeekMessage PeekMessageW
+#define GetMessage GetMessageW
+#define DispatchMessage DispatchMessageW
+#define PostMessage PostMessageW
+#define SendMessage SendMessageW
+#define SetWindowText SetWindowTextW
+#define LoadCursor LoadCursorW
+#define LoadIcon LoadIconW
+#define MessageBox MessageBoxW
+#define SetWindowLongPtr SetWindowLongPtrW
+#define GetWindowLongPtr GetWindowLongPtrW
+#define GetModuleHandle GetModuleHandleW
+#define LoadLibrary LoadLibraryW
+#define DeleteFile DeleteFileW
+#define CreateFont CreateFontW
+#define TextOut TextOutW
+#define GetTextExtentPoint32 GetTextExtentPoint32W
+#define GetObject GetObjectW
+#define OutputDebugString OutputDebugStringW
+#else
+#define MAKEINTRESOURCE(id) MAKEINTRESOURCEA(id)
+#define TEXT(value) value
+using WNDCLASS = WNDCLASSA;
+using WNDCLASSEX = WNDCLASSEXA;
+using CREATESTRUCT = CREATESTRUCTA;
+using LPWNDCLASS = LPWNDCLASSA;
+using LPWNDCLASSEX = LPWNDCLASSEXA;
+using LPCREATESTRUCT = LPCREATESTRUCTA;
+#define RegisterClass RegisterClassA
+#define RegisterClassEx RegisterClassExA
+#define UnregisterClass UnregisterClassA
+#define CreateWindowEx CreateWindowExA
+#define CreateWindow CreateWindowA
+#define DefWindowProc DefWindowProcA
+#define PeekMessage PeekMessageA
+#define GetMessage GetMessageA
+#define DispatchMessage DispatchMessageA
+#define PostMessage PostMessageA
+#define SendMessage SendMessageA
+#define SetWindowText SetWindowTextA
+#define LoadCursor LoadCursorA
+#define LoadIcon LoadIconA
+#define MessageBox MessageBoxA
+#define SetWindowLongPtr SetWindowLongPtrA
+#define GetWindowLongPtr GetWindowLongPtrA
+#define GetModuleHandle GetModuleHandleA
+#define LoadLibrary LoadLibraryA
+#define DeleteFile DeleteFileA
+#define CreateFont CreateFontA
+#define TextOut TextOutA
+#define GetTextExtentPoint32 GetTextExtentPoint32A
+#define GetObject GetObjectA
+#define OutputDebugString OutputDebugStringA
+#endif
 
 #ifdef __ANDROID__
 #include <SDL_main.h>

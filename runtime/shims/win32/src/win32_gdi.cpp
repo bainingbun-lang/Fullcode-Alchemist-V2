@@ -686,4 +686,32 @@ INT GetObjectW(HANDLE object, INT bufferSize, LPVOID buffer) {
     return sizeof(description);
 }
 
+HFONT CreateFontA(INT height, INT width, INT escapement, INT orientation, INT weight,
+                  DWORD italic, DWORD underline, DWORD strikeOut, DWORD charSet, DWORD outPrecision,
+                  DWORD clipPrecision, DWORD quality, DWORD pitchAndFamily, LPCSTR face) {
+    const auto name = fca_wide_from_utf8(face, face ? std::strlen(face) : 0);
+    return CreateFontW(height, width, escapement, orientation, weight, italic, underline, strikeOut,
+                       charSet, outPrecision, clipPrecision, quality, pitchAndFamily, name.c_str());
+}
+
+BOOL TextOutA(HDC dc, INT x, INT y, LPCSTR text, INT length) {
+    if (length < 0 || (!text && length)) {
+        return FALSE;
+    }
+    const auto converted = fca_wide_from_utf8(text, static_cast<size_t>(length));
+    return TextOutW(dc, x, y, converted.data(), static_cast<INT>(converted.size()));
+}
+
+BOOL GetTextExtentPoint32A(HDC dc, LPCSTR text, INT length, LPSIZE size) {
+    if (length < 0 || (!text && length)) {
+        return FALSE;
+    }
+    const auto converted = fca_wide_from_utf8(text, static_cast<size_t>(length));
+    return GetTextExtentPoint32W(dc, converted.data(), static_cast<INT>(converted.size()), size);
+}
+
+INT GetObjectA(HANDLE object, INT bufferSize, LPVOID buffer) {
+    return GetObjectW(object, bufferSize, buffer);
+}
+
 }
