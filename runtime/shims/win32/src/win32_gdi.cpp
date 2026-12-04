@@ -229,12 +229,16 @@ public:
             }
             return;
         }
-        window = dc_window(dc);
+        window = fca_window(reinterpret_cast<HWND>(dc));
         if (!window) {
             return;
         }
-        window_context(window);
-        surface = SDL_GetWindowSurface(window);
+        window_context(window->sdl);
+#ifdef __ANDROID__
+        surface = window->client_surface.get();
+#else
+        surface = SDL_GetWindowSurface(window->sdl);
+#endif
         if (!surface || SDL_LockSurface(surface) != 0) {
             surface = nullptr;
             return;
@@ -256,7 +260,11 @@ public:
         if (surface) {
             SDL_UnlockSurface(surface);
             surface = nullptr;
-            return SDL_UpdateWindowSurface(window) == 0;
+#ifdef __ANDROID__
+            return fca_present_window(*window);
+#else
+            return SDL_UpdateWindowSurface(window->sdl) == 0;
+#endif
         }
         return raster.pixels != nullptr;
     }
@@ -264,7 +272,7 @@ public:
     Raster<BYTE> raster;
 
 private:
-    SDL_Window *window = nullptr;
+    FcaWindow *window = nullptr;
     SDL_Surface *surface = nullptr;
 };
 
@@ -561,7 +569,12 @@ BOOL GdiFlush() {
     bool updated = true;
     for (auto it = window_contexts.begin(); it != window_contexts.end();) {
         if (auto *window = SDL_GetWindowFromID(it->first)) {
+#ifdef __ANDROID__
+            auto *entry = fca_window_from_sdl(window);
+            updated = entry && fca_present_window(*entry) && updated;
+#else
             updated = SDL_GetWindowSurface(window) && SDL_UpdateWindowSurface(window) == 0 && updated;
+#endif
             ++it;
         } else {
             it = window_contexts.erase(it);

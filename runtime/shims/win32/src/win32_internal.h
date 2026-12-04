@@ -2,6 +2,7 @@
 
 #include <SDL.h>
 #include <algorithm>
+#include <memory>
 #include <string>
 
 #include "windows.h"
@@ -59,6 +60,9 @@ inline POINT client_to_window(SDL_Rect viewport, int width, int height, POINT po
 
 struct FcaWindow {
     SDL_Window *sdl = nullptr;
+#ifdef __ANDROID__
+    std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)> client_surface{nullptr, SDL_FreeSurface};
+#endif
     WNDPROC procedure = nullptr;
     std::wstring class_name;
     std::wstring title;
@@ -73,5 +77,10 @@ struct FcaWindow {
 };
 
 FcaWindow *fca_window(HWND window);
+FcaWindow *fca_window_from_sdl(SDL_Window *window);
+
+#ifdef __ANDROID__
+bool fca_present_window(FcaWindow &window);
+#endif
 
 std::wstring fca_wide_from_utf8(LPCSTR text, size_t length);

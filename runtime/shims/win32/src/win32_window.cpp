@@ -49,7 +49,7 @@ HCURSOR cursor = nullptr;
 int cursor_display_count = 0;
 Uint32 mouse_buttons = 0;
 Uint16 keyboard_modifiers = KMOD_NONE;
-POINT mouse_client_position{};
+POINT mouse_position{};
 
 bool init_video() {
     constexpr Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
@@ -75,16 +75,27 @@ auto find_window(HWND window) {
 }
 
 HWND event_window(Uint32 id) {
-    if (id == 0) {
-        return nullptr;
-    }
-    SDL_Window *sdl = SDL_GetWindowFromID(id);
-    std::lock_guard<std::mutex> lock(queue_mutex);
-    const auto entry = std::find_if(windows.begin(), windows.end(), [sdl](const auto &window) {
-        return window->sdl == sdl;
-    });
-    return entry == windows.end() ? nullptr : handle(entry->get());
+    return id ? handle(fca_window_from_sdl(SDL_GetWindowFromID(id))) : nullptr;
 }
+
+#ifdef __ANDROID__
+bool resize_client(FcaWindow &window, int width, int height) {
+    auto *surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_RGB888);
+    if (!surface) {
+        return false;
+    }
+    window.client_surface.reset(surface);
+    window.client_width = width;
+    window.client_height = height;
+    return true;
+}
+
+SDL_Rect window_viewport(const FcaWindow &window) {
+    int width, height;
+    SDL_GetWindowSize(window.sdl, &width, &height);
+    return client_viewport(width, height, window.client_width, window.client_height);
+}
+#endif
 
 std::string to_utf8(const std::wstring &text) {
     const INT size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
@@ -100,7 +111,7 @@ std::string to_utf8(const std::wstring &text) {
 }
 
 MSG make_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    return {window, message, wparam, lparam, SDL_GetTicks(), mouse_client_position, 0};
+    return {window, message, wparam, lparam, SDL_GetTicks(), mouse_position, 0};
 }
 
 bool read_message(LPMSG result, HWND window, UINT min, UINT max, bool remove) {
@@ -157,25 +168,36 @@ WPARAM mouse_keys() {
 }
 
 void post_mouse(Uint32 id, UINT message, int x, int y, int wheel_delta = 0) {
-    HWND target = capture ? capture : event_window(id);
+    const HWND source = event_window(id);
+    const HWND target = capture ? capture : source;
     if (!target) {
         return;
     }
-    if (capture) {
-        const HWND source = event_window(id);
-        POINT point{x, y};
-        if (source && source != target && ClientToScreen(source, &point)) {
-            ScreenToClient(target, &point);
-            x = point.x;
-            y = point.y;
-        }
+    POINT point{x, y};
+#ifdef __ANDROID__
+    const auto *entry = fca_window(source ? source : target);
+    if (!entry) {
+        return;
     }
+    int left, top;
+    SDL_GetWindowPosition(entry->sdl, &left, &top);
+    const POINT screen{x + left, y + top};
+    point = screen;
+    if (message != WM_MOUSEWHEEL && !ScreenToClient(target, &point)) {
+        return;
+    }
+#else
+    if (source && source != target && ClientToScreen(source, &point)) {
+        ScreenToClient(target, &point);
+    }
+    const POINT screen = point;
+#endif
     {
         std::lock_guard<std::mutex> lock(queue_mutex);
-        mouse_client_position = {x, y};
+        mouse_position = screen;
     }
     PostMessageW(target, message, static_cast<DWORD>(MAKELONG(mouse_keys(), wheel_delta)),
-                 MAKELONG(x, y));
+                 MAKELONG(point.x, point.y));
 }
 
 void handle_mouse_button(const SDL_MouseButtonEvent &event, bool down) {
@@ -239,6 +261,16 @@ void handle_window_event(const SDL_WindowEvent &event) {
         case SDL_WINDOWEVENT_CLOSE:
             PostMessageW(window, WM_CLOSE, 0, 0);
             break;
+#ifdef __ANDROID__
+        case SDL_WINDOWEVENT_RESIZED:
+        case SDL_WINDOWEVENT_SIZE_CHANGED:
+        case SDL_WINDOWEVENT_EXPOSED:
+            if (!fca_present_window(*entry)) {
+                SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "%s", SDL_GetError());
+            }
+            InvalidateRect(window, nullptr, FALSE);
+            break;
+#else
         case SDL_WINDOWEVENT_RESIZED:
         case SDL_WINDOWEVENT_SIZE_CHANGED: {
             const bool changed = entry->client_width != event.data1 || entry->client_height != event.data2;
@@ -252,6 +284,7 @@ void handle_window_event(const SDL_WindowEvent &event) {
         case SDL_WINDOWEVENT_EXPOSED:
             InvalidateRect(window, nullptr, FALSE);
             break;
+#endif
         case SDL_WINDOWEVENT_FOCUS_GAINED:
             PostMessageW(window, WM_SETFOCUS, 0, 0);
             PostMessageW(window, WM_ACTIVATE, WA_ACTIVE, 0);
@@ -351,6 +384,27 @@ FcaWindow *fca_window(HWND window) {
     return entry == windows.end() ? nullptr : entry->get();
 }
 
+FcaWindow *fca_window_from_sdl(SDL_Window *sdl) {
+    std::lock_guard<std::mutex> lock(queue_mutex);
+    const auto entry = std::find_if(windows.begin(), windows.end(), [sdl](const auto &window) {
+        return window->sdl == sdl;
+    });
+    return entry == windows.end() ? nullptr : entry->get();
+}
+
+#ifdef __ANDROID__
+bool fca_present_window(FcaWindow &window) {
+    auto *screen = SDL_GetWindowSurface(window.sdl);
+    if (!screen) {
+        return false;
+    }
+    auto viewport = client_viewport(screen->w, screen->h, window.client_width, window.client_height);
+    return SDL_FillRect(screen, nullptr, SDL_MapRGB(screen->format, 0, 0, 0)) == 0
+        && SDL_BlitScaled(window.client_surface.get(), nullptr, screen, &viewport) == 0
+        && SDL_UpdateWindowSurface(window.sdl) == 0;
+}
+#endif
+
 extern "C" {
 
 static ATOM register_class(const std::wstring &name, WNDPROC procedure, bool unicode) {
@@ -443,7 +497,15 @@ HWND CreateWindowExW(DWORD ex_style, LPCWSTR class_name, LPCWSTR window_name, DW
     if (!entry->sdl) {
         return nullptr;
     }
+#ifdef __ANDROID__
+    if (!resize_client(*entry, std::max(1, width), std::max(1, height))
+        || SDL_SetWindowFullscreen(entry->sdl, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+        SDL_DestroyWindow(entry->sdl);
+        return nullptr;
+    }
+#else
     SDL_GetWindowSize(entry->sdl, &entry->client_width, &entry->client_height);
+#endif
 
     const HWND window = handle(entry.get());
     {
@@ -631,7 +693,14 @@ BOOL GetWindowRect(HWND window, LPRECT rect) {
     }
     int x, y;
     SDL_GetWindowPosition(entry->sdl, &x, &y);
+#ifdef __ANDROID__
+    const auto viewport = window_viewport(*entry);
+    x += viewport.x;
+    y += viewport.y;
+    *rect = {x, y, x + viewport.w, y + viewport.h};
+#else
     *rect = {x, y, x + entry->client_width, y + entry->client_height};
+#endif
     return TRUE;
 }
 
@@ -648,15 +717,28 @@ BOOL SetWindowPos(HWND window, HWND, INT x, INT y, INT width, INT height, UINT f
     if (!entry || (!(flags & SWP_NOSIZE) && (width <= 0 || height <= 0))) {
         return FALSE;
     }
+#ifdef __ANDROID__
+    (void)x;
+    (void)y;
+#else
     if (!(flags & SWP_NOMOVE)) {
         SDL_SetWindowPosition(entry->sdl, x, y);
     }
+#endif
     if (!(flags & SWP_NOSIZE)) {
+#ifndef __ANDROID__
         SDL_SetWindowSize(entry->sdl, width, height);
         SDL_GetWindowSize(entry->sdl, &width, &height);
+#endif
         if (entry->client_width != width || entry->client_height != height) {
+#ifdef __ANDROID__
+            if (!resize_client(*entry, width, height)) {
+                return FALSE;
+            }
+#else
             entry->client_width = width;
             entry->client_height = height;
+#endif
             PostMessageW(window, WM_SIZE, SIZE_RESTORED, MAKELONG(width, height));
         }
     }
@@ -737,7 +819,17 @@ BOOL GetCursorPos(LPPOINT point) {
         return FALSE;
     }
     int x, y;
+#ifdef __ANDROID__
+    SDL_GetMouseState(&x, &y);
+    if (auto *focus = SDL_GetMouseFocus()) {
+        int left, top;
+        SDL_GetWindowPosition(focus, &left, &top);
+        x += left;
+        y += top;
+    }
+#else
     SDL_GetGlobalMouseState(&x, &y);
+#endif
     *point = {x, y};
     return TRUE;
 }
@@ -764,8 +856,17 @@ BOOL ScreenToClient(HWND window, LPPOINT point) {
     if (!point || !GetWindowRect(window, &rect)) {
         return FALSE;
     }
+#ifdef __ANDROID__
+    const auto *entry = fca_window(window);
+    const SDL_Rect viewport{rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top};
+    if (!entry || viewport.w <= 0 || viewport.h <= 0) {
+        return FALSE;
+    }
+    *point = window_to_client(viewport, entry->client_width, entry->client_height, *point);
+#else
     point->x -= rect.left;
     point->y -= rect.top;
+#endif
     return TRUE;
 }
 
@@ -774,8 +875,17 @@ BOOL ClientToScreen(HWND window, LPPOINT point) {
     if (!point || !GetWindowRect(window, &rect)) {
         return FALSE;
     }
+#ifdef __ANDROID__
+    const auto *entry = fca_window(window);
+    const SDL_Rect viewport{rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top};
+    if (!entry || viewport.w <= 0 || viewport.h <= 0) {
+        return FALSE;
+    }
+    *point = client_to_window(viewport, entry->client_width, entry->client_height, *point);
+#else
     point->x += rect.left;
     point->y += rect.top;
+#endif
     return TRUE;
 }
 
