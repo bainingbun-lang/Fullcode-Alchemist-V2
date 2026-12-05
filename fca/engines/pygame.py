@@ -204,7 +204,7 @@ def package(source: Path, runtime: Path, sdl_library: Path, sdl_include: Path, s
             runner(["keytool", "-genkeypair", "-keystore", str(key), "-storepass", "android", "-keypass", "android",
                     "-alias", "debug", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=FCA"],
                    check=True, capture_output=True)
-        runner(["apksigner", "sign", "--ks", str(key), "--ks-pass", "pass:android", "--ks-key-alias", "debug",
+        runner(["apksigner", "sign", "--ks", str(key), "--ks-pass", "pass:android",
                 "--key-pass", "pass:android", "--out", str(output), str(aligned)], check=True)
         runner(["apksigner", "verify", str(output)], check=True, capture_output=True)
     return output

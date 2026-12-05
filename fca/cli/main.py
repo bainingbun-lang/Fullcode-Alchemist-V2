@@ -85,6 +85,7 @@ def main(argv=None) -> int:
     renpy_command.add_argument("--output", type=Path, required=True)
     renpy_command.add_argument("--keystore", type=Path)
     renpy_command.add_argument("--name", help="app name (default: folder name); the package becomes org.fca.renpy.<name>")
+    renpy_command.add_argument("--desktop-ui", action="store_true", help="remove the small-screen Ren'Py variant")
     port = commands.add_parser("port", help="detect a game engine (RPG Maker, Ren'Py) and package the project into an APK")
     port.add_argument("source", type=Path)
     port.add_argument("--output", type=Path, required=True)
@@ -161,8 +162,12 @@ def main(argv=None) -> int:
             return 0
         if args.command == "renpy":
             apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name,
-                                version=args.engine_version, sdk_roots=args.sdk_root)
+                                version=args.engine_version, sdk_roots=args.sdk_root, desktop_ui=args.desktop_ui)
+            app_name = args.name or args.source.resolve().name
             print(f"APK: {apk}")
+            print(f"Game files: {apk.with_name(apk.stem + '.gamefiles.tar')}")
+            print("Install and provision:")
+            print(renpy.provision_commands(apk, "org.fca.renpy." + renpy.slug(app_name)))
             return 0
         if args.command == "port":
             engine = detect_engine(args.source)
@@ -177,6 +182,7 @@ def main(argv=None) -> int:
                 apk = rpgmaker.package(args.source, jar, args.output, args.name, args.keystore)
             else:
                 apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name)
+                print(renpy.provision_commands(apk, "org.fca.renpy." + renpy.slug(args.name or args.source.resolve().name)))
             print(f"{engine['engine']}: {apk}")
             return 0
         if args.command == "renpy-template":

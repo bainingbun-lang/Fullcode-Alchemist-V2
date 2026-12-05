@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import io
+import _codecs
 import json
 import os
+import pickle
+import posixpath
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
 import tempfile
+import zlib
 import zipfile
 from pathlib import Path
 
@@ -67,7 +72,7 @@ def template_version(template: Path) -> str | None:
             return None
         with tarfile.open(fileobj=io.BytesIO(archive.read("assets/private.mp3")), mode="r:gz") as bundle:
             for member in bundle:
-                if member.name.endswith("renpy/vc_version.pyc"):
+                if member.name.endswith(("renpy/vc_version.pyc", "renpy/vc_version.pyo")):
                     found = VERSION_PATTERN.search(bundle.extractfile(member).read())
                     return found.group(1).decode() if found else None
     return None
@@ -139,21 +144,101 @@ def asset_name(relative: Path) -> str:
 
 def _game_files(game: Path):
     for path in sorted(game.rglob("*")):
-        if path.is_file() and path.suffix not in SOURCE_SUFFIXES:
+        if path.is_file() and not path.is_symlink() and path.suffix.lower() not in SOURCE_SUFFIXES:
             yield path, asset_name(path.relative_to(game))
 
 
 def _clean(game: Path) -> None:
     for name in STALE_DIRECTORIES:
         shutil.rmtree(game / name, ignore_errors=True)
-    for path in list(game.rglob("*.rpyc")) + list(game.rglob("*.rpymc")):
-        path.unlink()
+    for compiled in list(game.rglob("*.rpyc")) + list(game.rglob("*.rpymc")):
+        source = compiled.with_suffix(compiled.suffix[:-1])
+        if source.exists():
+            compiled.unlink()
+
+
+class _RpaUnpickler(pickle.Unpickler):
+    def find_class(self, module, name):
+        if module == "_codecs" and name == "encode":
+            return _safe_encode
+        if module == "__builtin__" and name == "bytes":
+            return _empty_bytes
+        raise pickle.UnpicklingError(f"unsupported RPA index global: {module}.{name}")
+
+
+def _empty_bytes() -> bytes:
+    return b""
+
+
+def _safe_encode(value, encoding="latin1", errors="strict"):
+    if encoding not in ("latin1", "latin-1") or errors != "strict":
+        raise pickle.UnpicklingError("RPA index encoding is not supported")
+    return _codecs.encode(value, encoding, errors)
+
+
+def _rpa_name(value) -> str:
+    if isinstance(value, bytes):
+        value = value.decode("utf-8")
+    if not isinstance(value, str):
+        raise ValueError("RPA index contains a non-text filename")
+    normalized = posixpath.normpath(value.replace("\\", "/"))
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    return normalized.lower()
+
+
+def prune_rpa_archives(game: Path) -> list[str]:
+    loose = {_rpa_name(path.relative_to(game).as_posix()) for path in game.rglob("*")
+             if path.is_file() and path.suffix.lower() != ".rpa"}
+    compiled = {name + "c" for name in loose if name.endswith((".rpy", ".rpym"))}
+    processed = []
+    for archive in sorted(game.rglob("*.rpa")):
+        with archive.open("r+b") as stream:
+            header = stream.readline(129).rstrip(b"\r\n")
+            if len(header) > 128:
+                raise ValueError(f"invalid RPA header in {archive}: header exceeds 128 bytes")
+            if not header.startswith(b"RPA-3.0 "):
+                if header.startswith(b"RPA-"):
+                    raise ValueError(f"unsupported archive format in {archive}; only RPA-3.0 indexes can be pruned")
+                raise ValueError(f"invalid RPA header in {archive}")
+            try:
+                offset = int(header.split()[1], 16)
+                stream.seek(0, os.SEEK_END)
+                archive_size = stream.tell()
+                if offset < len(header) + 1 or offset > archive_size:
+                    raise ValueError("index offset is outside the archive")
+                stream.seek(offset)
+                index_blob = stream.read()
+                index = _RpaUnpickler(io.BytesIO(zlib.decompress(index_blob)), encoding="bytes").load()
+                if not isinstance(index, dict):
+                    raise ValueError("index is not a mapping")
+                kept = {}
+                for name, value in index.items():
+                    normalized = _rpa_name(name)
+                    if normalized not in loose and normalized not in compiled:
+                        kept[name] = value
+                if len(kept) != len(index):
+                    stream.seek(offset)
+                    stream.write(zlib.compress(pickle.dumps(kept, protocol=2)))
+                    stream.truncate()
+                processed.append(archive.relative_to(game).as_posix())
+            except (ValueError, UnicodeError, zlib.error, pickle.UnpicklingError, EOFError,
+                    AttributeError, IndexError, TypeError, OverflowError) as error:
+                raise ValueError(f"cannot safely process {archive}: {error}") from error
+    return processed
 
 
 def compile_game(project: Path, sdk: Path, runner=subprocess.run) -> None:
-    command = ["grun", "./lib/py3-linux-aarch64/python", "renpy.py", str(project), "compile"]
+    python = next((f"./lib/{name}/python" for name in ("py3-linux-aarch64", "py2-linux-aarch64") if (sdk / "lib" / name / "python").is_file()), "./lib/py3-linux-aarch64/python")
+    command = ["grun", python, "renpy.py", str(project), "compile"]
+    game = project / "game"
+    if any(not path.with_suffix(path.suffix[:-1]).exists()
+           for path in list(game.rglob("*.rpyc")) + list(game.rglob("*.rpymc"))):
+        command.append("--keep-orphan-rpyc")
     result = runner(command, cwd=sdk, capture_output=True, text=True)
-    if not any((project / "game").rglob("*.rpyc")):
+    if result.returncode:
+        raise RuntimeError("Ren'Py SDK compile failed:\n" + (result.stdout or "")[-600:] + (result.stderr or "")[-600:])
+    if not any(game.rglob("*.rpyc")) and any(game.rglob("*.rpy")):
         raise RuntimeError("Ren'Py SDK compiled nothing:\n" + (result.stdout or "")[-600:] + (result.stderr or "")[-600:])
 
 
@@ -193,23 +278,66 @@ def retarget(template: Path, package_name: str, app_name: str, work: Path, runne
     return rebuilt
 
 
+def provision_commands(apk: Path, package_name: str, sidecar: Path | None = None) -> str:
+    apk = Path(apk)
+    sidecar = Path(sidecar) if sidecar else apk.with_name(apk.stem + ".gamefiles.tar")
+    app_dir = f"/data/data/{package_name}"
+    files_dir = f"{app_dir}/files"
+    script = (f"set -e; mkdir -p {shlex.quote(files_dir + '/game')}; "
+              f"owner=$(stat -c %u:%g {shlex.quote(app_dir)}); "
+              f"chown \"$owner\" {shlex.quote(files_dir)}; "
+              f"tar -xf - -C {shlex.quote(files_dir)}; "
+              f"chown -R \"$owner\" {shlex.quote(files_dir + '/game')}; "
+              f"restorecon -R {shlex.quote(files_dir)}")
+    return "\n".join((
+        f"adb install -r {shlex.quote(str(apk))}",
+        f"adb shell -T {shlex.quote('su -c ' + shlex.quote(script))} < {shlex.quote(str(sidecar))}",
+    ))
+
+
 def package(source: Path, template: Path | None, sdk: Path | None, output: Path, keystore: Path | None = None,
             name: str | None = None, runner=subprocess.run, version: str | None = None,
-            sdk_roots: list[Path] | None = None) -> Path:
+            sdk_roots: list[Path] | None = None, desktop_ui: bool = False) -> Path:
     template, sdk, _ = resolve(source, template, sdk, version, sdk_roots)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="fca-renpy-") as temporary:
+    app_name = name or Path(source).resolve().name
+    package_name = "org.fca.renpy." + slug(app_name)
+    sidecar = output.with_name(output.stem + ".gamefiles.tar")
+    with tempfile.TemporaryDirectory(prefix="fca-renpy-") as temporary, \
+            tempfile.TemporaryDirectory(prefix=".fca-publish-", dir=output.parent) as publication:
         work = Path(temporary)
+        staged_apk = Path(publication) / output.name
+        staged_tar = Path(publication) / sidecar.name
         project = work / "project"
         shutil.copytree(Path(source) / "game", project / "game")
         _clean(project / "game")
+        if desktop_ui:
+            config = project / "game" / "00fca_compat.rpy"
+            desktop_setting = 'python early:\n    config.variants = [v for v in config.variants if v != "small"]\n'
+            current = config.read_text() if config.exists() else ""
+            if desktop_setting not in current:
+                with config.open("a") as stream:
+                    if current and not current.endswith("\n"):
+                        stream.write("\n")
+                    stream.write(desktop_setting)
+        game = project / "game"
+        prune_rpa_archives(game)
         compile_game(project, Path(sdk), runner)
-        files = dict((asset, path) for path, asset in _game_files(project / "game"))
-        app_name = name or Path(source).resolve().name
-        template = retarget(Path(template), "org.fca.renpy." + slug(app_name), app_name, work, runner)
+        prune_rpa_archives(game)
+        all_files = dict((asset, path) for path, asset in _game_files(game))
+        apk_files = {asset: path for asset, path in all_files.items() if path.suffix.lower() != ".rpa"}
+        with tarfile.open(staged_tar, "w") as bundle:
+            directories = sorted((path for path in game.rglob("*")
+                                  if path.is_dir() and not path.is_symlink()),
+                                 key=lambda path: path.relative_to(game).as_posix())
+            for path in directories:
+                bundle.add(path, arcname="game/" + path.relative_to(game).as_posix(), recursive=False)
+            for path in all_files.values():
+                bundle.add(path, arcname="game/" + path.relative_to(game).as_posix(), recursive=False)
+        template = retarget(Path(template), package_name, app_name, work, runner)
         unsigned = work / "unsigned.apk"
-        _write_apk(template, files, unsigned)
+        _write_apk(template, apk_files, unsigned)
         aligned = work / "aligned.apk"
         runner(["zipalign", "-p", "-f", "4", str(unsigned), str(aligned)], check=True)
         key = Path(keystore) if keystore else Path.home() / ".fca" / "debug.keystore"
@@ -218,7 +346,9 @@ def package(source: Path, template: Path | None, sdk: Path | None, output: Path,
             runner(["keytool", "-genkeypair", "-keystore", str(key), "-storepass", "android", "-keypass", "android",
                     "-alias", "debug", "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
                     "-dname", "CN=FCA"], check=True, capture_output=True)
-        runner(["apksigner", "sign", "--ks", str(key), "--ks-pass", "pass:android", "--ks-key-alias", "debug",
-                "--key-pass", "pass:android", "--out", str(output), str(aligned)], check=True)
-        runner(["apksigner", "verify", str(output)], check=True, capture_output=True)
+        runner(["apksigner", "sign", "--ks", str(key), "--ks-pass", "pass:android",
+                "--key-pass", "pass:android", "--out", str(staged_apk), str(aligned)], check=True)
+        runner(["apksigner", "verify", str(staged_apk)], check=True, capture_output=True)
+        staged_tar.replace(sidecar)
+        staged_apk.replace(output)
     return output
