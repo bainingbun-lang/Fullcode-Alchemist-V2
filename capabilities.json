@@ -49,7 +49,8 @@
       "name": "Java",
       "status": "parcial",
       "projects": [
-        "mindustry"
+        "mindustry",
+        "shattered-pixel-dungeon"
       ],
       "date": "2026-12-04"
     },
@@ -461,7 +462,8 @@
       "name": "Gradle",
       "status": "parcial",
       "projects": [
-        "mindustry"
+        "mindustry",
+        "shattered-pixel-dungeon"
       ],
       "date": "2026-12-04"
     },

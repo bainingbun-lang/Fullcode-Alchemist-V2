@@ -514,6 +514,38 @@
       "entry_and_observable": "AndroidLauncher. Abrir una partida, desplazar la cámara con el dedo y capturar el resultado.",
       "license": "GPL-3.0",
       "android": "verificado"
+    },
+    {
+      "id": "shattered-pixel-dungeon",
+      "name": "Shattered Pixel Dungeon",
+      "split": "stretch",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon",
+      "commit": "0fbf411d7e785c4cd99e2459d5361e2c534d65f6",
+      "language": "Java",
+      "build": "Gradle",
+      "dependencies": [
+        "libGDX (backend Android)",
+        "Android Gradle Plugin",
+        "SDK Android 36 y Build Tools 36.0.0"
+      ],
+      "apis_confirmed": [
+        "libGDX AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "apis_detected": [
+        "libGDX AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "windows": "El README documenta gradlew desktop:debug y gradlew desktop:release para escritorio.",
+      "sources": [
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/README.md",
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/settings.gradle",
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/android/build.gradle"
+      ],
+      "entry_and_observable": "AndroidLauncher. Abrir el juego y comprobar que se dibuja el menú principal.",
+      "license": "GPL-3.0",
+      "android": "verificado",
+      "wave": 3
     }
   ],
   "excluded": [
