@@ -7,14 +7,16 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PureWindowsPath
 
 from fca.analysis.features import collect_features
+from fca.analysis.gradle import gradle_module, parse_gradle_settings
 from fca.analysis.make_project import analyze_make_project
 from fca.analysis.vcxproj import parse_vcxproj
 
 _SOURCE_SUFFIXES = {".c": "C", ".h": None, ".cc": "C++", ".cpp": "C++",
                     ".cxx": "C++", ".hh": None, ".hpp": None, ".hxx": None}
+_MANAGED_SUFFIXES = {".java": "Java", ".kt": "Kotlin"}
 _IMPLEMENTATION_SUFFIXES = {".c", ".cc", ".cpp", ".cxx"}
-_FEATURE_SUFFIXES = {".py", ".java", ".csproj", ".vcxproj"}
-_FEATURE_NAMES = {"build.gradle", "meson.build"}
+_FEATURE_SUFFIXES = {".py", ".java", ".kt", ".csproj", ".vcxproj"}
+_FEATURE_NAMES = {"build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts", "meson.build"}
 _HEADER_SUFFIXES = {".h", ".hh", ".hpp", ".hxx"}
 _MAX_FILE = 2 * 1024 * 1024
 _MAX_TOTAL = 32 * 1024 * 1024
@@ -33,6 +35,14 @@ _CMAKE_FALSE_VALUES = {"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"}
 def _code_only(text: str) -> str:
     pattern = r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\''
     return re.sub(pattern, "", text)
+
+
+def _windows_keys(code: str) -> set[str]:
+    aliases = dict(re.findall(r"^[ \t]*#[ \t]*define[ \t]+(\w+)[ \t]+VK_([A-Z0-9_]+)[ \t]*$", code, re.M))
+    used = re.sub(r"^[ \t]*#[ \t]*define\b.*$", "", code, flags=re.M)
+    keys = set(re.findall(r"\bVK_([A-Z0-9_]+)\b", used))
+    keys.update(key for alias, key in aliases.items() if re.search(rf"\b{re.escape(alias)}\b", used))
+    return keys
 
 
 def _cmake_calls(text: str):
@@ -307,8 +317,13 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
         (files if primary else extras).append((path, path.read_text(encoding="utf-8", errors="replace")))
 
     sources = [path.relative_to(root).as_posix() for path, _ in files if path.suffix.lower() in _SOURCE_SUFFIXES]
-    languages = sorted({_SOURCE_SUFFIXES[Path(name).suffix.lower()] for name in sources
-                        if Path(name).suffix.lower() in _IMPLEMENTATION_SUFFIXES})
+    managed_sources = sorted(path.relative_to(root).as_posix() for path, _ in extras
+                             if path.suffix.lower() in _MANAGED_SUFFIXES)
+    languages = sorted(
+        {_SOURCE_SUFFIXES[Path(name).suffix.lower()] for name in sources
+         if Path(name).suffix.lower() in _IMPLEMENTATION_SUFFIXES}
+        | {_MANAGED_SUFFIXES[Path(name).suffix.lower()] for name in managed_sources}
+    )
     build_systems = []
     cmake_file = next((text for path, text in files if path.name.lower() == "cmakelists.txt"), None)
     if cmake_file is not None:
@@ -368,15 +383,75 @@ def analyze_project(root: Path, make_vars: dict[str, str] | None = None) -> dict
 
     all_code = "\n".join(_code_only(text) for path, text in files if path.suffix.lower() in _SOURCE_SUFFIXES)
     sdl_api = sorted(set(re.findall(r"\b(SDL_[A-Za-z0-9_]+|SDLK_[A-Za-z0-9_]+)\b", all_code)))
-    input_keys = sorted(set(re.findall(r"\bSDLK_([A-Za-z0-9_]+)\b", all_code)))
+    input_keys = sorted(set(re.findall(r"\bSDLK_([A-Za-z0-9_]+)\b", all_code)) | _windows_keys(all_code))
     if re.search(r"\bSDL_PollEvent\s*\(", all_code):
         input = {"events": ["SDL_PollEvent"], "keys": input_keys}
     elif sdl_api:
         input = {"events": [], "keys": input_keys}
     else:
-        input = {"events": [], "keys": []}
+        input = {"events": [], "keys": input_keys}
+
+    gradle_scripts = [(path, text) for path, text in extras
+                      if path.name.lower() in ("build.gradle", "build.gradle.kts")]
+    settings = [(path, text) for path, text in extras
+                if path.name.lower() in ("settings.gradle", "settings.gradle.kts")]
+    gradle_info = None
+    if gradle_scripts or settings or any((root / name).is_file() for name in ("gradlew", "gradlew.bat")):
+        if "Gradle" not in build_systems:
+            build_systems.append("Gradle")
+        declared = []
+        for _, text in settings:
+            declared.extend(parse_gradle_settings(text))
+        declared = list(dict.fromkeys(declared))
+        script_by_dir = {path.parent.relative_to(root).as_posix(): text for path, text in gradle_scripts}
+        module_paths = {}
+        for module in declared:
+            rel = module.lstrip(":").replace(":", "/") or "."
+            module_paths[module] = rel
+        for path, _ in gradle_scripts:
+            rel_dir = path.parent.relative_to(root).as_posix()
+            module = ":" if rel_dir == "." else ":" + rel_dir.replace("/", ":")
+            module_paths.setdefault(module, rel_dir)
+        modules = []
+        frameworks = set()
+        android_modules = []
+        for module, rel_dir in sorted(module_paths.items()):
+            module_root = root / rel_dir
+            if not module_root.is_dir() or not _inside_root(root, module_root):
+                continue
+            gradle_path = script_by_dir.get(rel_dir, "")
+            module_data = gradle_module(gradle_path)
+            if rel_dir == ".":
+                child_dirs = [path for path in module_paths.values() if path != "."]
+                module_sources = sorted(path for path in sources + managed_sources
+                                        if not any(path.startswith(child.rstrip("/") + "/") for child in child_dirs))
+            else:
+                module_sources = sorted(path for path in sources + managed_sources
+                                        if posixpath.dirname(path) == rel_dir or path.startswith(rel_dir.rstrip("/") + "/"))
+            if any(dep.startswith("com.badlogicgames.gdx:") for dep in module_data["dependencies"]):
+                frameworks.add("libGDX")
+            manifest = root / rel_dir / "src/main/AndroidManifest.xml"
+            if not manifest.is_file() or manifest.is_symlink() or not _inside_root(root, manifest):
+                legacy = root / rel_dir / "AndroidManifest.xml"
+                manifest = legacy if legacy.is_file() and not legacy.is_symlink() and _inside_root(root, legacy) else None
+            if module_data["android_application"]:
+                android_modules.append(module)
+            target_type = "android-application" if module_data["android_application"] else "gradle-module"
+            modules.append({"name": module, "path": rel_dir, "type": target_type,
+                            "plugins": module_data["plugins"], "android_application": module_data["android_application"],
+                            "application_id": module_data["application_id"],
+                            "manifest": manifest.relative_to(root).as_posix() if manifest else None,
+                            "sources": module_sources})
+            targets.append({"name": module, "type": target_type, "sources": module_sources,
+                            "path": rel_dir})
+        gradle_info = {"modules": modules, "android_modules": android_modules,
+                       "frameworks": sorted(frameworks),
+                       "scripts": sorted(path.relative_to(root).as_posix() for path, _ in gradle_scripts)}
 
     return {"schema_version": 1, "build_systems": build_systems, "languages": languages,
+            "gradle": gradle_info,
             "targets": targets, "dependencies": sorted(dependencies), "link_libraries": sorted(link_libraries), "input": input,
-            "source_files": sorted(sources), "generated_headers": generated_headers,
+            "source_files": sorted(sources),
+            "managed_source_files": managed_sources,
+            "generated_headers": generated_headers,
             "features": collect_features((path.relative_to(root).as_posix(), text) for path, text in files + extras)}

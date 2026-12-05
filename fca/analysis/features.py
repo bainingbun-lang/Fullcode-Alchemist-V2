@@ -52,6 +52,7 @@ _BY_NAME = {
     "makefile": (("makefile", parse_makefile),),
     "gnumakefile": (("makefile", parse_makefile),),
     "build.gradle": (("gradle", parse_gradle),),
+    "build.gradle.kts": (("gradle", parse_gradle),),
     "meson.build": (("meson", parse_meson),),
 }
 _BY_SUFFIX = {
