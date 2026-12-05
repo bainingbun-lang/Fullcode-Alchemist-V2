@@ -35,7 +35,7 @@ def main(argv=None) -> int:
     analyze.add_argument("source", type=Path)
     analyze.add_argument("--revision", help="full commit ID for a local Git repository")
     gradle_cmd = commands.add_parser("gradle", help="build and sign an Android debug APK from a Gradle project copy")
-    gradle_cmd.add_argument("source", type=Path, help="working directory of the Gradle project copy")
+    gradle_cmd.add_argument("source", type=Path, help="Gradle project copy; FCA applies Android compatibility adjustments in place")
     gradle_cmd.add_argument("--output", type=Path, required=True, help="directory for the signed APK")
     gradle_cmd.add_argument("--module", help="Android module name such as :app (required when several apps exist)")
     gradle_cmd.add_argument("--system-gradle", action="store_true", help="use gradle from PATH instead of ./gradlew")
@@ -43,6 +43,8 @@ def main(argv=None) -> int:
     gradle_cmd.add_argument("--sdk", type=Path, help="Android SDK directory (default: ~/Android/Sdk)")
     gradle_cmd.add_argument("--keystore", type=Path, help="signing keystore (default: ~/fca-deps/apk/debug.keystore)")
     gradle_cmd.add_argument("--key-alias", default="androiddebugkey", help="signing key alias")
+    gradle_cmd.add_argument("--no-minify", action="store_true", help="disable minification and resource shrinking in Android buildTypes")
+    gradle_cmd.add_argument("--min-sdk-fix", action=argparse.BooleanOptionalAction, default=True, help="raise literal Android minSdk values below 26 (default: enabled)")
     corpus = commands.add_parser("corpus", help="measure the analysis over the project corpus")
     corpus.add_argument("--root", type=Path, required=True, help="folder with one subfolder per project id")
     corpus.add_argument("--split", choices=("training", "reserved", "stretch"))
@@ -157,7 +159,8 @@ def main(argv=None) -> int:
         if args.command == "gradle":
             apk = build_gradle(args.source, output=args.output, module=args.module,
                                system_gradle=args.system_gradle, online=args.online,
-                               sdk=args.sdk, keystore=args.keystore, key_alias=args.key_alias)
+                               sdk=args.sdk, keystore=args.keystore, key_alias=args.key_alias,
+                               min_sdk_fix=args.min_sdk_fix, no_minify=args.no_minify)
             print(apk)
             return 0
         if args.command == "renpy":

@@ -23,6 +23,10 @@ El comando ejecuta `assembleDebug` en la copia indicada y elige automáticamente
 
 `--sdk` selecciona el SDK (por defecto `~/Android/Sdk`). FCA pasa el AAPT2 de `PATH` mediante `android.aapt2FromMavenOverride` y requiere que Gradle genere un único APK debug actualizado. Firma con `~/fca-deps/apk/debug.keystore` por defecto y publica el archivo en `--output` después de verificar su firma.
 
+- Pasa una copia de trabajo. Si FCA usa el wrapper y este solicita Gradle 9 o superior para AGP 8.x, fija Gradle 8.13 bin en esa copia.
+- `--min-sdk-fix`, activo por defecto, sube a 26 los mínimos numéricos inferiores de los módulos Android. `--no-min-sdk-fix` conserva esos valores.
+- `--no-minify` desactiva la minificación y la reducción de recursos activadas en los tipos de compilación Android.
+- Con el lanzador JAR de Termux, FCA elimina las declaraciones de `org.gradle.jvmargs` que difieren de los argumentos de la JVM cliente y conserva los `--add-opens` y `--add-exports` para el siguiente build.
 ## Prueba real en la copia de Mindustry
 
 Se creó `~/fca-deps/corpus-mindustry/build-copy` con los archivos rastreados del commit `19a0f40d44514f4802a8b79770456e7e32e34da0`. En la copia se redujo el heap de Gradle de 8 GiB a 384 MiB, se limitaron los procesadores de la JVM a dos y los workers de Gradle a uno. Se mantuvieron AGP 8.2.2, `compileSdk 36` y Build Tools 36.0.0.

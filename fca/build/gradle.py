@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import os
-import shutil
 import shlex
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 from fca.analysis.detect import analyze_project
+from fca.build.gradle_adjust import adjust_gradle_workspace, normalize_jvmargs
 
 
 def _android_module(project: dict, selected: str | None) -> dict:
@@ -52,37 +53,36 @@ def _gradle_jvm_access_args(workspace: Path) -> list[str]:
     if current:
         logical_lines.append(current)
 
-    value = None
+    values = {}
     for line in logical_lines:
         line = line.lstrip()
         key_end = next((index for index, char in enumerate(line) if char in "=: \t\f"), len(line))
         rest = line[key_end:].lstrip()
         if rest.startswith(("=", ":")):
             rest = rest[1:].lstrip()
-        if line[:key_end] == "org.gradle.jvmargs":
-            value = rest
-    if value is None:
-        return []
-    try:
-        tokens = shlex.split(value)
-    except ValueError as error:
-        raise ValueError(f"No se pudo leer {properties}: {error}") from error
-
+        if line[:key_end] in ("org.gradle.jvmargs", "fca.gradle.jvmAccessArgs"):
+            values[line[:key_end]] = rest
     args = []
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        if token in ("--add-opens", "--add-exports") and index + 1 < len(tokens):
-            argument = tokens[index + 1]
-            if "/" in argument and "=" in argument:
-                args.append(f"{token}={argument}")
+    for value in (values.get("org.gradle.jvmargs", ""), values.get("fca.gradle.jvmAccessArgs", "")):
+        try:
+            tokens = shlex.split(value)
+        except ValueError as error:
+            raise ValueError(f"No se pudo leer {properties}: {error}") from error
+        index = 0
+        while index < len(tokens):
+            token = tokens[index]
+            if token in ("--add-opens", "--add-exports") and index + 1 < len(tokens):
+                argument = tokens[index + 1]
+                normalized = f"{token}={argument}"
+                if "/" in argument and "=" in argument and normalized not in args:
+                    args.append(normalized)
                 index += 2
                 continue
-        elif token.startswith(("--add-opens=", "--add-exports=")):
-            argument = token.partition("=")[2]
-            if "/" in argument and "=" in argument:
-                args.append(token)
-        index += 1
+            elif token.startswith(("--add-opens=", "--add-exports=")):
+                argument = token.partition("=")[2]
+                if "/" in argument and "=" in argument and token not in args:
+                    args.append(token)
+            index += 1
     return args
 
 
@@ -110,12 +110,19 @@ def _run(command: list[str], *, cwd: Path, env: dict[str, str], runner) -> subpr
 def build_gradle(workspace: Path, *, output: Path, module: str | None = None,
                  system_gradle: bool = False, online: bool = False, sdk: Path | None = None,
                  keystore: Path | None = None, key_alias: str = "androiddebugkey",
-                 runner=subprocess.run) -> Path:
-    workspace = Path(workspace).resolve()
+                 min_sdk_fix: bool = True, no_minify: bool = False, runner=subprocess.run) -> Path:
+    requested_workspace = Path(workspace).absolute()
+    current = requested_workspace
+    while current != current.parent:
+        if current.is_symlink():
+            raise ValueError(f"Se rechaza editar a través de enlace simbólico: {current}")
+        current = current.parent
+    workspace = requested_workspace.resolve()
     if not workspace.is_dir():
         raise ValueError(f"El directorio del proyecto no existe: {workspace}")
     project = analyze_project(workspace)
     android_module = _android_module(project, module)
+    wrapper_selected = not system_gradle and (workspace / "gradlew").is_file()
     module_path = workspace / android_module["path"]
     if not module_path.is_dir():
         raise ValueError(f"No existe el directorio del módulo: {module_path}")
@@ -132,8 +139,8 @@ def build_gradle(workspace: Path, *, output: Path, module: str | None = None,
         java = str(Path(java_home) / "bin" / "java") if java_home and (Path(java_home) / "bin" / "java").is_file() else shutil.which("java")
         if not java:
             raise ValueError("Java no está disponible en JAVA_HOME ni en PATH")
-        jvm_args = ["-Xmx1g", "-Duser.country=", "-Duser.language=en", "-Duser.variant="]
-        jvm_args.extend(_gradle_jvm_access_args(workspace))
+        access_args = _gradle_jvm_access_args(workspace)
+        jvm_args = ["-Xmx1g", "-Duser.country=", "-Duser.language=en", "-Duser.variant=", *access_args]
         command = [java, *jvm_args, "-Dorg.gradle.internal.instrumentation.agent=false", "-Dorg.gradle.daemon=false",
                    "-Dorg.gradle.jvmargs=" + " ".join(jvm_args)] + launcher
     elif gradle:
@@ -155,6 +162,10 @@ def build_gradle(workspace: Path, *, output: Path, module: str | None = None,
     aapt2 = shutil.which("aapt2")
     if not aapt2:
         raise ValueError("aapt2 no está disponible en PATH; instala aapt2 para ARM64")
+    adjust_gradle_workspace(workspace, module_paths=[item["path"] for item in (project.get("gradle") or {}).get("modules", [])],
+                            wrapper_selected=wrapper_selected, min_sdk_fix=min_sdk_fix, no_minify=no_minify)
+    if launcher is not None:
+        normalize_jvmargs(workspace, jvm_args, access_args)
 
     env = os.environ.copy()
     env["ANDROID_HOME"] = str(sdk_path)
