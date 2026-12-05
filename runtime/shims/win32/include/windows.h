@@ -545,6 +545,12 @@ using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
 #define VK_NUMPAD7 0x67
 #define VK_NUMPAD8 0x68
 #define VK_NUMPAD9 0x69
+#define VK_MULTIPLY 0x6A
+#define VK_ADD 0x6B
+#define VK_SEPARATOR 0x6C
+#define VK_SUBTRACT 0x6D
+#define VK_DECIMAL 0x6E
+#define VK_DIVIDE 0x6F
 #define VK_F1 0x70
 #define VK_F2 0x71
 #define VK_F3 0x72
@@ -728,7 +734,11 @@ HGLOBAL GlobalFree(HGLOBAL memory);
 INT MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR input, INT inputLength,
                         LPWSTR output, INT outputLength);
 INT WideCharToMultiByte(UINT codePage, DWORD flags, LPCWSTR input, INT inputLength,
-                        LPSTR output, INT outputLength, LPCSTR defaultChar, LPBOOL usedDefaultChar);
+                         LPSTR output, INT outputLength, LPCSTR defaultChar, LPBOOL usedDefaultChar);
+INT lstrlenA(LPCSTR text);
+INT lstrlenW(LPCWSTR text);
+LPSTR lstrcpyA(LPSTR destination, LPCSTR source);
+LPWSTR lstrcpyW(LPWSTR destination, LPCWSTR source);
 DWORD GetLastError();
 void SetLastError(DWORD error);
 HANDLE CreateThread(LPSECURITY_ATTRIBUTES attributes, SIZE_T stackSize,
@@ -821,6 +831,8 @@ using LPCREATESTRUCT = LPCREATESTRUCTW;
 #define GetTextExtentPoint32 GetTextExtentPoint32W
 #define GetObject GetObjectW
 #define OutputDebugString OutputDebugStringW
+#define lstrlen lstrlenW
+#define lstrcpy lstrcpyW
 #else
 #define MAKEINTRESOURCE(id) MAKEINTRESOURCEA(id)
 #define TEXT(value) value
@@ -856,6 +868,8 @@ using LPCREATESTRUCT = LPCREATESTRUCTA;
 #define GetTextExtentPoint32 GetTextExtentPoint32A
 #define GetObject GetObjectA
 #define OutputDebugString OutputDebugStringA
+#define lstrlen lstrlenA
+#define lstrcpy lstrcpyA
 #endif
 
 #ifdef __ANDROID__

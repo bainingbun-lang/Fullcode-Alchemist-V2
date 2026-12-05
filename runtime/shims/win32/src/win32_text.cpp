@@ -130,7 +130,7 @@ INT MultiByteToWideChar(UINT codePage, DWORD, LPCSTR input, INT inputLength,
 }
 
 INT WideCharToMultiByte(UINT codePage, DWORD, LPCWSTR input, INT inputLength,
-                        LPSTR output, INT outputLength, LPCSTR, LPBOOL) {
+                         LPSTR output, INT outputLength, LPCSTR, LPBOOL) {
     if (!input || inputLength < -1 || outputLength < 0 || !supported_code_page(codePage)) {
         SetLastError(error_invalid_parameter);
         return 0;
@@ -145,6 +145,30 @@ INT WideCharToMultiByte(UINT codePage, DWORD, LPCWSTR input, INT inputLength,
     }
     converted.copy(output, converted.size());
     return static_cast<INT>(converted.size());
+}
+
+INT lstrlenA(LPCSTR text) {
+    return text ? static_cast<INT>(std::char_traits<char>::length(text)) : 0;
+}
+
+INT lstrlenW(LPCWSTR text) {
+    return text ? static_cast<INT>(std::char_traits<WCHAR>::length(text)) : 0;
+}
+
+LPSTR lstrcpyA(LPSTR destination, LPCSTR source) {
+    if (!destination || !source) {
+        return nullptr;
+    }
+    std::char_traits<char>::copy(destination, source, input_size(source, -1));
+    return destination;
+}
+
+LPWSTR lstrcpyW(LPWSTR destination, LPCWSTR source) {
+    if (!destination || !source) {
+        return nullptr;
+    }
+    std::char_traits<WCHAR>::copy(destination, source, input_size(source, -1));
+    return destination;
 }
 
 FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode) {

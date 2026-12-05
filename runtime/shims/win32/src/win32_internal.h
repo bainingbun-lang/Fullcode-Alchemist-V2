@@ -21,12 +21,6 @@ inline constexpr UINT SWP_NOREDRAW = 0x0008;
 inline constexpr UINT SWP_NOACTIVATE = 0x0010;
 inline constexpr UINT SWP_SHOWWINDOW = 0x0040;
 inline constexpr UINT SWP_HIDEWINDOW = 0x0080;
-inline constexpr INT VK_MULTIPLY = 0x6A;
-inline constexpr INT VK_ADD = 0x6B;
-inline constexpr INT VK_SEPARATOR = 0x6C;
-inline constexpr INT VK_SUBTRACT = 0x6D;
-inline constexpr INT VK_DECIMAL = 0x6E;
-inline constexpr INT VK_DIVIDE = 0x6F;
 inline constexpr INT WHEEL_DELTA = 120;
 
 inline SDL_Rect client_viewport(int screen_width, int screen_height, int width, int height) {
