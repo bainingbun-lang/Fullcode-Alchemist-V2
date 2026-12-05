@@ -7,7 +7,7 @@
     "pendiente",
     "no soportado"
   ],
-  "notes": "Los estados parciales cubren los proyectos verificados en un teléfono: juegos en C y C++ con SDL2 y OpenGL ES (CMake y Makefile), un ejemplo de GameLib sobre la capa Win32, juegos de Pygame y Ren'Py y un juego de RPG Maker MV.",
+  "notes": "Los estados parciales cubren los proyectos verificados en un teléfono: juegos en C y C++ con SDL2 y OpenGL ES (CMake y Makefile), un ejemplo de GameLib sobre la capa Win32, juegos de Pygame y Ren'Py y un juego de RPG Maker MV, y Mindustry (Java, Gradle y Arc), compilado con fca gradle.",
   "capabilities": [
     {
       "category": "language",
@@ -47,9 +47,11 @@
     {
       "category": "language",
       "name": "Java",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "mindustry"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "language",
@@ -457,9 +459,11 @@
     {
       "category": "build_system",
       "name": "Gradle",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "mindustry"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "engine_framework",
@@ -467,6 +471,15 @@
       "status": "parcial",
       "projects": [
         "rpgmaker-mv-demo"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": "libGDX/Arc",
+      "status": "parcial",
+      "projects": [
+        "mindustry"
       ],
       "date": "2026-12-04"
     }

@@ -480,6 +480,40 @@
         "result": "falla",
         "detail": "analyze detecta el objetivo pacman (CMake, C++), pero transmute aborta con: Android profile currently supports C and C++ source files only. Primera y única pasada, sin ajustar nada contra él."
       }
+    },
+    {
+      "id": "mindustry",
+      "name": "Mindustry",
+      "split": "stretch",
+      "wave": 3,
+      "url": "https://github.com/Anuken/Mindustry",
+      "commit": "19a0f40d44514f4802a8b79770456e7e32e34da0",
+      "language": "Java",
+      "build": "Gradle",
+      "dependencies": [
+        "Arc (arc-core y backend Android)",
+        "Android Gradle Plugin 8.2.2",
+        "SDK Android 36 y Build Tools 36.0.0"
+      ],
+      "apis_confirmed": [
+        "Arc AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "apis_detected": [
+        "Arc AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "windows": "El README documenta gradlew desktop:dist y gradlew desktop:run en Windows.",
+      "sources": [
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/README.md",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/settings.gradle",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/android/build.gradle",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/android/AndroidManifest.xml",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/LICENSE"
+      ],
+      "entry_and_observable": "AndroidLauncher. Abrir una partida, desplazar la cámara con el dedo y capturar el resultado.",
+      "license": "GPL-3.0",
+      "android": "verificado"
     }
   ],
   "excluded": [
