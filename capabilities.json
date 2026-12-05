@@ -7,7 +7,7 @@
     "pendiente",
     "no soportado"
   ],
-  "notes": "Los estados parciales cubren los proyectos verificados: un juego en C con SDL2, un demo en C++ con OpenGL ES 2 y Neverball, construido con Makefile y OpenGL ES 1.",
+  "notes": "Los estados parciales cubren los proyectos verificados en un teléfono: juegos en C y C++ con SDL2 y OpenGL ES (CMake y Makefile), un ejemplo de GameLib sobre la capa Win32, juegos de Pygame y Ren'Py y un juego de RPG Maker MV.",
   "capabilities": [
     {
       "category": "language",
@@ -23,16 +23,19 @@
       "name": "C++",
       "status": "parcial",
       "projects": [
-        "cmakedemo"
+        "cmakedemo",
+        "gamelib"
       ],
-      "date": "2026-12-03"
+      "date": "2026-12-04"
     },
     {
       "category": "language",
       "name": "Python",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "pygame-aliens"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "language",
@@ -65,9 +68,11 @@
     {
       "category": "language",
       "name": "JavaScript",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "rpgmaker-mv-demo"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "language",
@@ -79,9 +84,11 @@
     {
       "category": "language",
       "name": "Ren'Py",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "the-question"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "engine_framework",
@@ -95,16 +102,20 @@
     {
       "category": "engine_framework",
       "name": "Pygame",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "pygame-aliens"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "engine_framework",
       "name": "Ren'Py",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "the-question"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "engine_framework",
@@ -323,9 +334,11 @@
     {
       "category": "os_api",
       "name": "Win32",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "os_api",
@@ -365,9 +378,11 @@
     {
       "category": "os_api",
       "name": "timers",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "os_api",
@@ -393,9 +408,11 @@
     {
       "category": "os_api",
       "name": "windowing and dialogs",
-      "status": "pendiente",
-      "projects": [],
-      "date": null
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
     },
     {
       "category": "os_api",
@@ -418,9 +435,10 @@
       "name": "Make",
       "status": "parcial",
       "projects": [
+        "gamelib",
         "neverball"
       ],
-      "date": "2026-12-03"
+      "date": "2026-12-04"
     },
     {
       "category": "build_system",
@@ -442,6 +460,15 @@
       "status": "pendiente",
       "projects": [],
       "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "RPG Maker MV/MZ",
+      "status": "parcial",
+      "projects": [
+        "rpgmaker-mv-demo"
+      ],
+      "date": "2026-12-04"
     }
   ]
 }
