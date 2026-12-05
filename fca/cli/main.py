@@ -10,6 +10,7 @@ from pathlib import Path
 from fca.analysis.detect import analyze_project
 from fca.analysis.importer import import_project
 from fca.build.android import build_android, export_android_source_into
+from fca.build.gradle import build_gradle
 from fca.build.windows import build_windows
 from fca.build import winlator
 from fca.engines import detect_engine, find_android_jar, pygame, renpy, rpgmaker
@@ -33,6 +34,15 @@ def main(argv=None) -> int:
     analyze = commands.add_parser("analyze", help="statically inventory a local project or ZIP")
     analyze.add_argument("source", type=Path)
     analyze.add_argument("--revision", help="full commit ID for a local Git repository")
+    gradle_cmd = commands.add_parser("gradle", help="build and sign an Android debug APK from a Gradle project copy")
+    gradle_cmd.add_argument("source", type=Path, help="working directory of the Gradle project copy")
+    gradle_cmd.add_argument("--output", type=Path, required=True, help="directory for the signed APK")
+    gradle_cmd.add_argument("--module", help="Android module name such as :app (required when several apps exist)")
+    gradle_cmd.add_argument("--system-gradle", action="store_true", help="use gradle from PATH instead of ./gradlew")
+    gradle_cmd.add_argument("--online", action="store_true", help="allow Gradle to resolve dependencies from the network")
+    gradle_cmd.add_argument("--sdk", type=Path, help="Android SDK directory (default: ~/Android/Sdk)")
+    gradle_cmd.add_argument("--keystore", type=Path, help="signing keystore (default: ~/fca-deps/apk/debug.keystore)")
+    gradle_cmd.add_argument("--key-alias", default="androiddebugkey", help="signing key alias")
     corpus = commands.add_parser("corpus", help="measure the analysis over the project corpus")
     corpus.add_argument("--root", type=Path, required=True, help="folder with one subfolder per project id")
     corpus.add_argument("--split", choices=("training", "reserved", "stretch"))
@@ -143,6 +153,12 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "gradle":
+            apk = build_gradle(args.source, output=args.output, module=args.module,
+                               system_gradle=args.system_gradle, online=args.online,
+                               sdk=args.sdk, keystore=args.keystore, key_alias=args.key_alias)
+            print(apk)
+            return 0
         if args.command == "renpy":
             apk = renpy.package(args.source, args.template, args.sdk, args.output, args.keystore, args.name,
                                 version=args.engine_version, sdk_roots=args.sdk_root)
