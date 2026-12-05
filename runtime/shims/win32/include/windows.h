@@ -585,6 +585,7 @@ using LPSECURITY_ATTRIBUTES = SECURITY_ATTRIBUTES *;
 #define DEFAULT_PITCH 0
 
 #define GMEM_MOVEABLE 0x0002u
+#define HEAP_ZERO_MEMORY 0x00000008u
 #define CP_ACP 0
 #define CP_UTF8 65001
 
@@ -717,6 +718,9 @@ void InitializeCriticalSection(LPCRITICAL_SECTION section);
 void EnterCriticalSection(LPCRITICAL_SECTION section);
 void LeaveCriticalSection(LPCRITICAL_SECTION section);
 void DeleteCriticalSection(LPCRITICAL_SECTION section);
+LPVOID HeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes);
+BOOL HeapFree(HANDLE heap, DWORD flags, LPVOID memory);
+LPVOID HeapReAlloc(HANDLE heap, DWORD flags, LPVOID memory, SIZE_T bytes);
 HGLOBAL GlobalAlloc(UINT flags, SIZE_T bytes);
 LPVOID GlobalLock(HGLOBAL memory);
 BOOL GlobalUnlock(HGLOBAL memory);
