@@ -58,6 +58,7 @@ struct FcaWindow {
     std::unique_ptr<SDL_Surface, decltype(&SDL_FreeSurface)> client_surface{nullptr, SDL_FreeSurface};
 #endif
     WNDPROC procedure = nullptr;
+    SDL_threadID owner = 0;
     std::wstring class_name;
     std::wstring title;
     int client_width = 0;

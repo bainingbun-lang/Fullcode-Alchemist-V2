@@ -16,6 +16,15 @@ struct RegisteredClass {
     ATOM atom;
 };
 
+struct Timer {
+    HWND window;
+    SDL_threadID owner;
+    UINT_PTR id;
+    UINT interval;
+    TIMERPROC callback;
+    Uint64 deadline;
+};
+
 struct KeyMapping {
     SDL_Keycode sdl;
     INT vk;
@@ -41,8 +50,14 @@ constexpr KeyMapping special_keys[] = {
 
 std::map<std::wstring, RegisteredClass> classes;
 std::vector<std::shared_ptr<FcaWindow>> windows;
-std::deque<MSG> messages;
+struct QueuedMessage : MSG {
+    SDL_threadID timer_thread = 0;
+};
+
+std::deque<QueuedMessage> messages;
+std::vector<Timer> timers;
 std::mutex queue_mutex;
+UINT_PTR next_thread_timer_id = 1;
 ATOM next_atom = 1;
 HWND capture = nullptr;
 HCURSOR cursor = nullptr;
@@ -110,18 +125,42 @@ std::string to_utf8(const std::wstring &text) {
     return converted;
 }
 
-MSG make_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
-    return {window, message, wparam, lparam, SDL_GetTicks(), mouse_position, 0};
+QueuedMessage make_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam,
+                            SDL_threadID timer_thread = 0) {
+    return {{window, message, wparam, lparam, SDL_GetTicks(), mouse_position, 0}, timer_thread};
 }
 
 bool read_message(LPMSG result, HWND window, UINT min, UINT max, bool remove) {
     std::lock_guard<std::mutex> lock(queue_mutex);
-    const auto entry = std::find_if(messages.begin(), messages.end(), [=](const MSG &message) {
-        const HWND thread_only = reinterpret_cast<HWND>(-1);
+    const HWND thread_only = reinterpret_cast<HWND>(-1);
+    const SDL_threadID current_thread = SDL_ThreadID();
+    const auto matches = [=](const QueuedMessage &message) {
         return message.message == WM_QUIT ||
-               ((!window || (window == thread_only ? !message.hwnd : window == message.hwnd)) &&
+               ((!message.timer_thread || message.timer_thread == current_thread) &&
+                (!window || (window == thread_only ? !message.hwnd : window == message.hwnd)) &&
                 ((!min && !max) || (message.message >= min && message.message <= max)));
-    });
+    };
+    auto entry = std::find_if(messages.begin(), messages.end(), matches);
+    if (entry == messages.end()) {
+        const Uint64 now = SDL_GetTicks64();
+        auto timer = timers.end();
+        const bool message_matches = (!min && !max) || (WM_TIMER >= min && WM_TIMER <= max);
+        for (auto candidate = timers.begin(); candidate != timers.end(); ++candidate) {
+            const bool window_matches = !window ||
+                (window == thread_only ? !candidate->window : window == candidate->window);
+            if (candidate->owner == current_thread && candidate->deadline <= now &&
+                window_matches && message_matches &&
+                (timer == timers.end() || candidate->deadline < timer->deadline)) {
+                timer = candidate;
+            }
+        }
+        if (timer != timers.end()) {
+            timer->deadline = now + timer->interval;
+            messages.push_back(make_message(timer->window, WM_TIMER, timer->id,
+                                            reinterpret_cast<LPARAM>(timer->callback), timer->owner));
+            entry = std::prev(messages.end());
+        }
+    }
     if (entry == messages.end()) {
         return false;
     }
@@ -472,6 +511,7 @@ HWND CreateWindowExW(DWORD ex_style, LPCWSTR class_name, LPCWSTR window_name, DW
 
     auto entry = std::make_shared<FcaWindow>();
     entry->class_name = class_name;
+    entry->owner = SDL_ThreadID();
     entry->title = window_name ? window_name : L"";
     entry->style = style;
     entry->procedure = registered->second.procedure;
@@ -611,6 +651,9 @@ BOOL DestroyWindow(HWND window) {
     messages.erase(std::remove_if(messages.begin(), messages.end(), [window](const MSG &message) {
         return message.hwnd == window;
     }), messages.end());
+    timers.erase(std::remove_if(timers.begin(), timers.end(), [window](const Timer &timer) {
+        return timer.window == window;
+    }), timers.end());
     return TRUE;
 }
 
@@ -649,8 +692,71 @@ BOOL TranslateMessage(const MSG *) {
 }
 
 LRESULT DispatchMessageW(const MSG *message) {
-    return message && message->message != WM_QUIT
-        ? SendMessageW(message->hwnd, message->message, message->wParam, message->lParam) : 0;
+    if (!message || message->message == WM_QUIT) {
+        return 0;
+    }
+    if (message->message == WM_TIMER && message->lParam) {
+        auto callback = reinterpret_cast<TIMERPROC>(message->lParam);
+        callback(message->hwnd, WM_TIMER, static_cast<UINT_PTR>(message->wParam), SDL_GetTicks());
+        return 0;
+    }
+    return SendMessageW(message->hwnd, message->message, message->wParam, message->lParam);
+}
+
+
+namespace fca_win32 {
+UINT_PTR (SetTimer)(HWND window, UINT_PTR id, UINT interval, TIMERPROC callback) {
+    std::lock_guard<std::mutex> lock(queue_mutex);
+    const SDL_threadID owner = SDL_ThreadID();
+    const auto window_entry = window ? find_window(window) : windows.end();
+    if (window && (window_entry == windows.end() || (*window_entry)->owner != owner)) {
+        return 0;
+    }
+    if (window && id == 0) {
+        return 0;
+    }
+    auto existing = std::find_if(timers.begin(), timers.end(), [=](const Timer &timer) {
+        return timer.owner == owner && timer.window == window && timer.id == id;
+    });
+    if (!window && existing == timers.end()) {
+        const UINT_PTR first_id = next_thread_timer_id;
+        do {
+            id = next_thread_timer_id++;
+            if (!next_thread_timer_id) {
+                next_thread_timer_id = 1;
+            }
+            existing = std::find_if(timers.begin(), timers.end(), [=](const Timer &timer) {
+                return timer.owner == owner && !timer.window && timer.id == id;
+            });
+        } while (existing != timers.end() && next_thread_timer_id != first_id);
+        if (existing != timers.end()) {
+            return 0;
+        }
+    }
+    const auto bounded_interval = std::clamp<uint64_t>(interval, 10, 0x7fffffff);
+    Timer timer{window, owner, id, static_cast<UINT>(bounded_interval), callback,
+                SDL_GetTicks64() + bounded_interval};
+    if (existing == timers.end()) {
+        timers.push_back(timer);
+    } else {
+        *existing = timer;
+    }
+    return id;
+}
+
+}
+
+BOOL KillTimer(HWND window, UINT_PTR id) {
+    std::lock_guard<std::mutex> lock(queue_mutex);
+    const SDL_threadID owner = SDL_ThreadID();
+    const auto timer = std::find_if(timers.begin(), timers.end(), [=](const Timer &item) {
+        return item.owner == owner && item.window == window && item.id == id;
+    });
+    if (timer == timers.end()) {
+        return FALSE;
+    }
+    timers.erase(timer);
+    return TRUE;
 }
 
 BOOL PostMessageW(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {

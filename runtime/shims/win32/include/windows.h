@@ -66,6 +66,7 @@ using LPHWAVEOUT = HWAVEOUT *;
 extern "C" {
 using FARPROC = INT_PTR (*)();
 using WNDPROC = LRESULT (*)(HWND, UINT, WPARAM, LPARAM);
+using TIMERPROC = void (*)(HWND, UINT, UINT_PTR, DWORD);
 using LPTHREAD_START_ROUTINE = DWORD (*)(LPVOID);
 }
 
@@ -663,6 +664,7 @@ BOOL GetMessageA(LPMSG message, HWND window, UINT minFilter, UINT maxFilter);
 BOOL TranslateMessage(const MSG *message);
 LRESULT DispatchMessageW(const MSG *message);
 LRESULT DispatchMessageA(const MSG *message);
+BOOL KillTimer(HWND window, UINT_PTR id);
 BOOL PostMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL PostMessageA(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 LRESULT SendMessageW(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -795,6 +797,13 @@ INT GetObjectA(HANDLE object, INT bufferSize, LPVOID buffer);
 
 FILE *_wfopen(LPCWSTR fileName, LPCWSTR mode);
 }
+
+namespace fca_win32 {
+extern "C" {
+UINT_PTR (SetTimer)(HWND window, UINT_PTR id, UINT interval, TIMERPROC callback);
+}
+}
+#define SetTimer(...) fca_win32::SetTimer(__VA_ARGS__)
 
 #ifdef UNICODE
 #define MAKEINTRESOURCE(id) MAKEINTRESOURCEW(id)
