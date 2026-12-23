@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "projects": [
+    {
+      "id": "basic-c-sdl-game",
+      "name": "Basic C SDL2 game",
+      "split": "training",
+      "url": "https://github.com/aminosbh/basic-c-sdl-game",
+      "commit": "6acf50ae4f97af8a59469ad78c8a4649f3cc23e2",
+      "language": "C",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "SDL2_gfx",
+        "CMake",
+        "C compiler"
+      ],
+      "apis_confirmed": [
+        "SDL_Init/SDL_Quit",
+        "SDL_PollEvent",
+        "SDL_KEYDOWN",
+        "SDL_RenderPresent",
+        "SDL2_gfx FPSmanager"
+      ],
+      "windows": "CMakeLists.txt configura MSVC y FindSDL2.cmake incluye el enlace con MinGW.",
+      "sources": [
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/README.md",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/CMakeLists.txt",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/LICENSE",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/src/game.c",
+        "https://github.com/aminosbh/basic-c-sdl-game/blob/6acf50ae4f97af8a59469ad78c8a4649f3cc23e2/cmake/sdl2/FindSDL2.cmake"
+      ],
+      "entry_and_observable": "src/main.c. Pulsar izquierda o derecha y capturar el desplazamiento de la pieza.",
+      "training_order": 1,
+      "license": "MIT (source; no assets in tree)",
+      "android": "verificado"
+    },
+    {
+      "id": "cmakedemo",
+      "name": "CMakeDemo",
+      "split": "training",
+      "url": "https://github.com/preshing/CMakeDemo",
+      "commit": "2143a4dc748903449a171d620fa99d74b838d9aa",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "OpenGL; Windows loads opengl32.dll dynamically"
+      ],
+      "apis_confirmed": [
+        "SDL_Init(SDL_INIT_VIDEO)",
+        "SDL_GL_CreateContext",
+        "SDL_PollEvent",
+        "SDL_MOUSEBUTTONDOWN/UP",
+        "SDL_MOUSEMOTION",
+        "OpenGL shader/render functions"
+      ],
+      "windows": "README documents Visual Studio build and SDL2 layout; CMakeLists has WIN32 DLL handling.",
+      "sources": [
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/README.md",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/CMakeLists.txt",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/LICENSE",
+        "https://github.com/preshing/CMakeDemo/blob/2143a4dc748903449a171d620fa99d74b838d9aa/Main.cpp"
+      ],
+      "entry_and_observable": "Main.cpp. Mantener pulsado el botón izquierdo y arrastrar para cambiar la rotación del logotipo. Capturar el resultado.",
+      "training_order": 2,
+      "license": "Unlicense (main code) AND SGI-B-2.0 AND Zlib (Windows gl2 helper files)",
+      "android": "verificado"
+    },
+    {
+      "id": "neverball",
+      "name": "Neverball",
+      "split": "training",
+      "url": "https://github.com/Neverball/neverball",
+      "commit": "96202ab32c92019e1112dd242ea16ae1bdb4c36a",
+      "language": "C",
+      "build": "GNU Make",
+      "dependencies": [
+        "SDL2",
+        "SDL2_ttf",
+        "OpenGL",
+        "libvorbis",
+        "libpng",
+        "libjpeg",
+        "libcurl (fetch; can disable with ENABLE_FETCH=0)",
+        "gettext/libintl (optional/platform-dependent)"
+      ],
+      "apis_confirmed": [
+        "SDL_OpenAudio/SDL_PauseAudio/SDL_CloseAudio",
+        "SDL_PollEvent",
+        "SDL_MOUSEBUTTONDOWN/UP",
+        "SDL_KEYDOWN",
+        "SDL_JOYAXISMOTION/BUTTON",
+        "SDL_GL_CreateContext",
+        "OpenGL calls"
+      ],
+      "windows": "doc/install.txt documents native MSYS2 build with make and MinGW cross-build; Makefile has PLATFORM=mingw paths.",
+      "sources": [
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/README.md",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/doc/install.txt",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/LICENSE.md",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/share/audio.c",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/ball/main.c",
+        "https://github.com/Neverball/neverball/blob/96202ab32c92019e1112dd242ea16ae1bdb4c36a/share/bg_main.c"
+      ],
+      "entry_and_observable": "ball/main.c. Abrir un nivel, desplazar la bola, recoger una moneda y capturar el cambio del marcador.",
+      "training_order": 3,
+      "license": "GPL-2.0-or-later (main code); GPLv3 (share/ease.c); MIT (share/miniz.[ch]); fonts/assets carry exceptions itemized in LICENSE.md and doc/legal; Octocat design used by permission",
+      "android": "verificado"
+    },
+    {
+      "id": "pixeltetris",
+      "name": "Pixeltetris",
+      "split": "training",
+      "url": "https://github.com/mvlassis/pixeltetris",
+      "commit": "74aa12f7b245998aa05dc546277f781c1e0e6a7e",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2",
+        "SDL2_image",
+        "SDL2_ttf",
+        "CMake"
+      ],
+      "apis_confirmed": [
+        "SDL_PollEvent/SDL_KEYDOWN",
+        "SDL_CreateWindow",
+        "SDL_CreateRenderer",
+        "IMG_Init/IMG_Load",
+        "TTF_Init/TTF_OpenFont"
+      ],
+      "windows": "README documents Visual Studio and Visual C++ SDL2, SDL_image, SDL_ttf development libraries; CMakeLists uses WIN32 target.",
+      "sources": [
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/README.md",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/CMakeLists.txt",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/LICENSE",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/assets/OFL.txt",
+        "https://github.com/mvlassis/pixeltetris/blob/74aa12f7b245998aa05dc546277f781c1e0e6a7e/src/inputmanager.cpp"
+      ],
+      "entry_and_observable": "src/main.cpp. Iniciar una partida, mover o girar una pieza y capturar su nueva posición.",
+      "license": "MIT (source; creator says sprites are self-created but sprite license not explicit); OFL-1.1 (Munro fonts); CMake find modules have separate copyright/license text",
+      "baseline": {
+        "date": "2026-12-03",
+        "result": "falla",
+        "detail": "El análisis encuentra el objetivo Pixeltetris pero con 0 fuentes, así que no se podía construir. Se anotó antes de tocar nada."
+      },
+      "split_note": "Era el reservado de la oleada 1. Pasa a entrenamiento porque se usará para arreglar la herramienta."
+    },
+    {
+      "id": "gamelib",
+      "name": "GameLib",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/skywind3000/GameLib",
+      "commit": "c0237529c58dc966dd40d0d497f6015f772512e2",
+      "language": "C++",
+      "build": "Make",
+      "dependencies": [
+        "Win32 GDI (sin SDL, DirectX ni OpenGL)"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "PeekMessage/DispatchMessage",
+        "audio",
+        "mouse input",
+        "threads",
+        "timers"
+      ],
+      "windows": "Biblioteca de un solo encabezado que abre la ventana con la API de Windows. Se construye con Makefile.",
+      "sources": [
+        "https://github.com/skywind3000/GameLib/tree/c0237529c58dc966dd40d0d497f6015f772512e2"
+      ],
+      "entry_and_observable": "Por definir al compilar: elegir un demo con ventana y capturar el resultado.",
+      "training_order": 4,
+      "license": "MIT",
+      "windows_build": "compila (ejemplos sueltos con --source-file)",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ejemplos 01_hello, 03_shapes, 08_breakout y 09_snake."
+    },
+    {
+      "id": "d3d-9211",
+      "name": "Direct3D 9 a 11",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/daktronics/d3d-9211",
+      "commit": "8b7d5c409f5f4389bfa904040acec3deee955ab9",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "Direct3D 9",
+        "Direct3D 11",
+        "DXGI"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "GetMessage/DispatchMessage",
+        "D3D11CreateDevice",
+        "d3d9.h",
+        "d3d11.h",
+        "d3dcompiler.h"
+      ],
+      "windows": "Demo que comparte superficies entre Direct3D 9 y 11. Se construye con CMake.",
+      "sources": [
+        "https://github.com/daktronics/d3d-9211/tree/8b7d5c409f5f4389bfa904040acec3deee955ab9"
+      ],
+      "entry_and_observable": "Por definir al compilar: capturar la ventana con la imagen compartida.",
+      "training_order": 6,
+      "license": "MIT",
+      "windows_build": "falla",
+      "windows_build_note": "Pasa un std::wstring a ifstream, una extensión de MSVC que la biblioteca estándar de llvm-mingw no ofrece."
+    },
+    {
+      "id": "pongd2d",
+      "name": "Pong con Direct2D",
+      "split": "reserved",
+      "wave": 2,
+      "url": "https://github.com/makuke1234/PongD2D",
+      "commit": "e99e7c6db57eea9b2e966691f4d0c7bacaee487c",
+      "language": "C/C++",
+      "build": "Make",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "windows input",
+        "threads",
+        "timers"
+      ],
+      "windows": "Pong en C con envoltorios de Direct2D en C++. Se construye con Makefile.",
+      "sources": [
+        "https://github.com/makuke1234/PongD2D/tree/e99e7c6db57eea9b2e966691f4d0c7bacaee487c"
+      ],
+      "entry_and_observable": "Por definir al compilar: mover la pala y capturar la partida.",
+      "training_order": 7,
+      "license": "MIT",
+      "baseline": {
+        "date": "2026-12-03",
+        "result": "falla",
+        "detail": "winbuild no detecta ningún programa en el Makefile. Primera y única pasada, sin leer su código ni ajustar nada contra él."
+      },
+      "windows_build": "falla (línea base)"
+    },
+    {
+      "id": "waraction",
+      "name": "WarAction (Sudden Strike Gold)",
+      "split": "stretch",
+      "wave": 2,
+      "url": "https://github.com/americusmaximus/WarAction",
+      "commit": "71ff22fb18389f520fc81de7a08f179965c54589",
+      "language": "C++",
+      "build": "MSBuild (.sln y 15 .vcxproj)",
+      "dependencies": [
+        "Win32",
+        "DirectDraw"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "WinMain",
+        "registry",
+        "threads",
+        "timers",
+        "audio"
+      ],
+      "windows": "Juego comercial reconstruido a partir del original. Reto grande de fin de oleada: 360 archivos de código y 15 proyectos.",
+      "sources": [
+        "https://github.com/americusmaximus/WarAction/tree/71ff22fb18389f520fc81de7a08f179965c54589"
+      ],
+      "entry_and_observable": "Por definir: necesita los datos del juego original.",
+      "training_order": 8,
+      "license": "MIT"
+    },
+    {
+      "id": "learnwin32-helloworld",
+      "name": "LearnWin32 HelloWorld",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/HelloWorld/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "WinMain o wWinMain",
+        "ventana"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/HelloWorld"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 4,
+      "license": "MIT",
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ventana vacía con el título «Learn to Program Windows», que es lo único que dibuja el ejemplo."
+    },
+    {
+      "id": "learnwin32-basewindow",
+      "name": "LearnWin32 BaseWindow",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/BaseWindow/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "wWinMain",
+        "clase de ventana base"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/BaseWindow"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 5,
+      "license": "MIT",
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03",
+      "windows_run_note": "Ventana vacía con el título «Learn to Program Windows», que es lo único que dibuja el ejemplo."
+    },
+    {
+      "id": "learnwin32-drawcircle",
+      "name": "LearnWin32 DrawCircle",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/DrawCircle/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "ratón",
+        "Direct2D"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/DrawCircle"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 6,
+      "license": "MIT",
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
+    },
+    {
+      "id": "learnwin32-direct2dcircle",
+      "name": "LearnWin32 Direct2DCircle",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/Direct2DCircle/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/Direct2DCircle"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 7,
+      "license": "MIT",
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
+    },
+    {
+      "id": "learnwin32-simpledrawing",
+      "name": "LearnWin32 SimpleDrawing",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/SimpleDrawing/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D",
+        "archivos de diálogo"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/SimpleDrawing"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 8,
+      "license": "MIT",
+      "windows_build": "compila",
+      "windows_run": "verificado en Winlator",
+      "windows_run_date": "2026-12-03"
+    },
+    {
+      "id": "learnwin32-direct2dclock",
+      "name": "LearnWin32 Direct2DClock",
+      "split": "training",
+      "wave": 2,
+      "url": "https://github.com/microsoft/Windows-classic-samples",
+      "commit": "434f6002bdf9cf9829406c3ff2b33387982d6168",
+      "subdirectory": "Samples/Win7Samples/begin/LearnWin32/Direct2DClock/cpp",
+      "language": "C++",
+      "build": "MSBuild (.vcxproj)",
+      "dependencies": [
+        "Win32",
+        "Direct2D",
+        "ATL"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [
+        "Direct2D",
+        "ATL"
+      ],
+      "windows": "Ejemplo pequeño de Microsoft para aprender Win32. Se construye con Visual Studio.",
+      "sources": [
+        "https://github.com/microsoft/Windows-classic-samples/tree/434f6002bdf9cf9829406c3ff2b33387982d6168/Samples/Win7Samples/begin/LearnWin32/Direct2DClock"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir la ventana y capturarla.",
+      "training_order": 9,
+      "license": "MIT",
+      "windows_build": "falla",
+      "windows_build_note": "Usa ATL (atlbase.h), una biblioteca exclusiva de MSVC."
+    },
+    {
+      "id": "entt-pacman",
+      "name": "EnTT Pacman",
+      "split": "reserved",
+      "wave": 1,
+      "url": "https://github.com/indianakernick/EnTT-Pacman",
+      "commit": "8d0ad586decc80aebe1431456b092507be26b372",
+      "language": "C++",
+      "build": "CMake",
+      "dependencies": [
+        "SDL2"
+      ],
+      "apis_confirmed": [],
+      "apis_detected": [],
+      "windows": "Se construye con CMake y trae EnTT en third_party.",
+      "sources": [
+        "https://github.com/indianakernick/EnTT-Pacman/tree/8d0ad586decc80aebe1431456b092507be26b372"
+      ],
+      "entry_and_observable": "Por definir al compilar: abrir el juego y capturar una partida.",
+      "license": "MIT",
+      "reserved_since": "2026-12-03",
+      "reserved_note": "Elegido sin leer su código ni ajustar nada contra él. No se usa para arreglar la herramienta.",
+      "baseline": {
+        "date": "2026-12-04",
+        "result": "falla",
+        "detail": "analyze detecta el objetivo pacman (CMake, C++), pero transmute aborta con: Android profile currently supports C and C++ source files only. Primera y única pasada, sin ajustar nada contra él."
+      }
+    },
+    {
+      "id": "mindustry",
+      "name": "Mindustry",
+      "split": "stretch",
+      "wave": 3,
+      "url": "https://github.com/Anuken/Mindustry",
+      "commit": "19a0f40d44514f4802a8b79770456e7e32e34da0",
+      "language": "Java",
+      "build": "Gradle",
+      "dependencies": [
+        "Arc (arc-core y backend Android)",
+        "Android Gradle Plugin 8.2.2",
+        "SDK Android 36 y Build Tools 36.0.0"
+      ],
+      "apis_confirmed": [
+        "Arc AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "apis_detected": [
+        "Arc AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "windows": "El README documenta gradlew desktop:dist y gradlew desktop:run en Windows.",
+      "sources": [
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/README.md",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/settings.gradle",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/android/build.gradle",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/android/AndroidManifest.xml",
+        "https://github.com/Anuken/Mindustry/blob/19a0f40d44514f4802a8b79770456e7e32e34da0/LICENSE"
+      ],
+      "entry_and_observable": "AndroidLauncher. Abrir una partida, desplazar la cámara con el dedo y capturar el resultado.",
+      "license": "GPL-3.0",
+      "android": "verificado"
+    },
+    {
+      "id": "shattered-pixel-dungeon",
+      "name": "Shattered Pixel Dungeon",
+      "split": "stretch",
+      "url": "https://github.com/00-Evan/shattered-pixel-dungeon",
+      "commit": "0fbf411d7e785c4cd99e2459d5361e2c534d65f6",
+      "language": "Java",
+      "build": "Gradle",
+      "dependencies": [
+        "libGDX (backend Android)",
+        "Android Gradle Plugin",
+        "SDK Android 36 y Build Tools 36.0.0"
+      ],
+      "apis_confirmed": [
+        "libGDX AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "apis_detected": [
+        "libGDX AndroidApplication",
+        "Android ACTION_MAIN / CATEGORY_LAUNCHER"
+      ],
+      "windows": "El README documenta gradlew desktop:debug y gradlew desktop:release para escritorio.",
+      "sources": [
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/README.md",
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/settings.gradle",
+        "https://github.com/00-Evan/shattered-pixel-dungeon/blob/0fbf411d7e785c4cd99e2459d5361e2c534d65f6/android/build.gradle"
+      ],
+      "entry_and_observable": "AndroidLauncher. Abrir el juego y comprobar que se dibuja el menú principal.",
+      "license": "GPL-3.0",
+      "android": "verificado",
+      "wave": 3
+    }
+  ],
+  "excluded": [
+    {
+      "id": "gdi-3d-renderer",
+      "reason": "Es C++/CLI (WinForms administrado), no Win32 nativo. Pertenece a la oleada de lenguajes gestionados.",
+      "url": "https://github.com/thenanisore/gdi-3d-renderer",
+      "commit": "84ec089a08a36888374fb30bd4d6429c4694882e"
+    }
+  ]
+}

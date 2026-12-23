@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(atrapa CXX)
+add_executable(atrapa WIN32 src/main.cpp src/game/board.cpp)
+target_include_directories(atrapa PRIVATE src)
+target_link_libraries(atrapa winmm gdi32 user32)

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>demo</groupId>
+  <artifactId>caja-jme</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency><groupId>org.jmonkeyengine</groupId><artifactId>jme3-core</artifactId><version>3.8.1-stable</version></dependency>
+    <dependency><groupId>org.jmonkeyengine</groupId><artifactId>jme3-desktop</artifactId><version>3.8.1-stable</version></dependency>
+    <dependency><groupId>org.jmonkeyengine</groupId><artifactId>jme3-lwjgl3</artifactId><version>3.8.1-stable</version></dependency>
+  </dependencies>
+</project>

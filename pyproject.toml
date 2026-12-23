@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fullcode-alchemist"
+version = "0.1.0"
+requires-python = ">=3.10"
+
+[project.scripts]
+fca = "fca.cli.main:main"
+
+[tool.setuptools.packages.find]
+include = ["fca*"]
+
+[tool.setuptools.package-data]
+"fca.engine" = ["clang/*.cpp", "compat/*.h", "compat/include/*.h", "compat/*.cmake", "compat/bionic/**/*.h", "compat/*.c", "compat/qt_absent/**/*", "jmert/**/*.java"]

@@ -1,0 +1,489 @@
+{
+  "schema_version": 1,
+  "statuses": [
+    "verificado",
+    "parcial",
+    "experimental",
+    "pendiente",
+    "no soportado"
+  ],
+  "notes": "Los estados parciales cubren los proyectos verificados en un teléfono: juegos en C y C++ con SDL2 y OpenGL ES (CMake y Makefile), un ejemplo de GameLib sobre la capa Win32, juegos de Pygame y Ren'Py y un juego de RPG Maker MV, y Mindustry (Java, Gradle y Arc), compilado con fca gradle.",
+  "capabilities": [
+    {
+      "category": "language",
+      "name": "C",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "language",
+      "name": "C++",
+      "status": "parcial",
+      "projects": [
+        "cmakedemo",
+        "gamelib"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "language",
+      "name": "Python",
+      "status": "parcial",
+      "projects": [
+        "pygame-aliens"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "language",
+      "name": "C#",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "language",
+      "name": "Java",
+      "status": "parcial",
+      "projects": [
+        "mindustry",
+        "shattered-pixel-dungeon"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "language",
+      "name": "Rust",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "language",
+      "name": "Go",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "language",
+      "name": "JavaScript",
+      "status": "parcial",
+      "projects": [
+        "rpgmaker-mv-demo"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "language",
+      "name": "TypeScript",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "language",
+      "name": "Ren'Py",
+      "status": "parcial",
+      "projects": [
+        "the-question"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": "SDL2",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "engine_framework",
+      "name": "Pygame",
+      "status": "parcial",
+      "projects": [
+        "pygame-aliens"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": "Ren'Py",
+      "status": "parcial",
+      "projects": [
+        "the-question"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": ".NET",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "WinForms",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "MonoGame/XNA",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "Swing/AWT",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "LWJGL",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "engine_framework",
+      "name": "Electron",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "OpenGL",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "OpenGL ES",
+      "status": "parcial",
+      "projects": [
+        "cmakedemo",
+        "neverball"
+      ],
+      "date": "2026-12-03"
+    },
+    {
+      "category": "graphics_api",
+      "name": "DirectX 9",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "DirectX 11",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "DirectX 12",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "Vulkan",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "HLSL",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "graphics_api",
+      "name": "GLSL",
+      "status": "parcial",
+      "projects": [
+        "cmakedemo"
+      ],
+      "date": "2026-12-03"
+    },
+    {
+      "category": "graphics_api",
+      "name": "SPIR-V",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "audio_api",
+      "name": "SDL audio",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "audio_api",
+      "name": "microphone input",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "input_api",
+      "name": "keyboard",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "input_api",
+      "name": "mouse",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "input_api",
+      "name": "mouse wheel",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "input_api",
+      "name": "gamepad",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "input_api",
+      "name": "touch and multitouch",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "input_api",
+      "name": "virtual controls",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "input_api",
+      "name": "Bluetooth/USB controllers",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "input_api",
+      "name": "gyroscope and sensors",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "network_api",
+      "name": "networking",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "filesystem_api",
+      "name": "filesystem",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "filesystem_api",
+      "name": "persistent storage",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "filesystem_api",
+      "name": "Windows Registry",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "Win32",
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "os_api",
+      "name": "XInput",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "DirectInput",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "Android lifecycle",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "permissions",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "threads and synchronization",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "timers",
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "os_api",
+      "name": "memory",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "x86 to ARM64",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "SSE to NEON",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "os_api",
+      "name": "windowing and dialogs",
+      "status": "parcial",
+      "projects": [
+        "gamelib"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "os_api",
+      "name": "DPI and orientation",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "build_system",
+      "name": "CMake",
+      "status": "parcial",
+      "projects": [
+        "basic-c-sdl-game"
+      ],
+      "date": "2026-11-30"
+    },
+    {
+      "category": "build_system",
+      "name": "Make",
+      "status": "parcial",
+      "projects": [
+        "gamelib",
+        "neverball"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "build_system",
+      "name": "Meson",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "build_system",
+      "name": "MSBuild/.vcxproj",
+      "status": "pendiente",
+      "projects": [],
+      "date": null
+    },
+    {
+      "category": "build_system",
+      "name": "Gradle",
+      "status": "parcial",
+      "projects": [
+        "mindustry",
+        "shattered-pixel-dungeon"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": "RPG Maker MV/MZ",
+      "status": "parcial",
+      "projects": [
+        "rpgmaker-mv-demo"
+      ],
+      "date": "2026-12-04"
+    },
+    {
+      "category": "engine_framework",
+      "name": "libGDX/Arc",
+      "status": "parcial",
+      "projects": [
+        "mindustry"
+      ],
+      "date": "2026-12-04"
+    }
+  ]
+}
